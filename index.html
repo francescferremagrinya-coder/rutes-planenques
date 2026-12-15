@@ -1004,8 +1004,14 @@ function mostrarLoginSenseSessio() {
   const balisa = pendent ? decodificaBalisaDeQR(pendent) : null;
   const rutaInici = !balisa ? RUTES_INFO[sessionStorage.getItem('ruta_pendent')] : null;
   if (balisa || rutaInici) {
+    // Si la balisa té una il·lustració pròpia (com tots els Capons), la
+    // mostrem en comptes del simple emoji: és la primera imatge que es veu
+    // en escanejar el QR sense sessió iniciada, i val més que es reconegui
+    // el personatge de seguida que no una icona genèrica.
     document.getElementById('loginqr-icona').innerHTML = balisa
-      ? (balisa.icon || '🏅')
+      ? (balisa.imatge
+          ? `<img src="${balisa.imatge}" alt="${balisa.nom}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`
+          : (balisa.icon || '🏅'))
       : '<img src="icons/icon-512.png" alt="Rutes Planenques" style="width:100%;height:100%;border-radius:50%">';
     document.getElementById('loginqr-titol').innerHTML = balisa
       ? `Has trobat <span id="loginqr-nom">${balisa.nom}</span>!`

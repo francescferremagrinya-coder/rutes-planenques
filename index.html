@@ -2718,8 +2718,8 @@ async function iniciarGimcana() {
 // un cop trobats tots. (Abans també activava la brúixola del mòbil per
 // moure una fletxa, però es va treure: depèn massa del sensor de cada
 // mòbil i es despenja en bloquejar la pantalla o canviar d'app. Ara la
-// guia és només el mapa amb el tram pintat i la distància en metres,
-// totes dues coses basades només en GPS.)
+// guia és el mapa amb el senyal de l'objectiu, la distància en metres i
+// les indicacions de camí, totes basades només en GPS.)
 function activarSeguimentGimcana() {
   activarWakeLock();
   if (gimcanaWatchId === null) {
@@ -2805,7 +2805,7 @@ function actualitzaRadarGimcana(coords) {
   // (sovint força'l a tornar a buscar satèl·lits de zero).
   if (!gimcanaAvisPrecisioMostrat && coords.accuracy > GIMCANA_PRECISIO_DOLENTA_M) {
     gimcanaAvisPrecisioMostrat = true;
-    mostrarToast(`📡 El GPS no és prou precís ara mateix (marge d'error de ${Math.round(coords.accuracy)}m). Si la fletxa o la distància no quadren, prova de posar el mòbil en mode avió uns segons i treure'l.`, true);
+    mostrarToast(`📡 El GPS no és prou precís ara mateix (marge d'error de ${Math.round(coords.accuracy)}m). Si el mapa o la distància no quadren, prova de posar el mòbil en mode avió uns segons i treure'l.`, true);
   }
 
   const c = gimcanaObjectiuActual;
@@ -4887,11 +4887,7 @@ header {
         </div>
         <div class="pas">
           <span class="pas-icon">🧭</span>
-          <span>Una <strong>fletxa i la distància en metres</strong> et guiaran, pas a pas, fins al Capó més proper.</span>
-        </div>
-        <div class="pas">
-          <span class="pas-icon">🗺️</span>
-          <span>Si et despistes, pots consultar el <strong>mapa del recorregut</strong> en qualsevol moment.</span>
+          <span>El <strong>mapa, la distància en metres i les indicacions de cap a on caminar</strong> et guiaran, pas a pas, fins al Capó més proper.</span>
         </div>
         <div class="pas">
           <span class="pas-icon">🔍</span>
@@ -4901,7 +4897,7 @@ header {
           <span class="pas-icon">🎖️</span>
           <span>Hi ha <strong>8 Capons</strong> amagats pel terme — troba'ls tots per completar la família!</span>
         </div>
-        <p class="loginqr-avis-mobil">⚠️ Mantén la pantalla activa i no surtis de l'app mentre juguis, o la brúixola i el GPS es poden despenjar.</p>
+        <p class="loginqr-avis-mobil">⚠️ Mantén la pantalla activa i no surtis de l'app mentre juguis, o el GPS es pot despenjar.</p>
         <button class="loginqr-enrere" onclick="loginqrMostraPagina(1)">‹ Enrere</button>
       </div>
       <div class="loginqr-punts">

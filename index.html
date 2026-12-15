@@ -1005,12 +1005,15 @@ function mostrarLoginSenseSessio() {
   const rutaInici = !balisa ? RUTES_INFO[sessionStorage.getItem('ruta_pendent')] : null;
   if (balisa || rutaInici) {
     // Si la balisa té una il·lustració pròpia (com tots els Capons), la
-    // mostrem en comptes del simple emoji: és la primera imatge que es veu
-    // en escanejar el QR sense sessió iniciada, i val més que es reconegui
-    // el personatge de seguida que no una icona genèrica.
-    document.getElementById('loginqr-icona').innerHTML = balisa
+    // mostrem sencera i en gran en comptes del simple emoji dins d'un
+    // cercle petit: és la primera imatge que es veu en escanejar el QR
+    // sense sessió iniciada, i retallar-la en rodona se'n menja mig
+    // personatge i el nom de la carta.
+    const iconaEl = document.getElementById('loginqr-icona');
+    iconaEl.classList.toggle('intro-logo-carta', !!(balisa && balisa.imatge));
+    iconaEl.innerHTML = balisa
       ? (balisa.imatge
-          ? `<img src="${balisa.imatge}" alt="${balisa.nom}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`
+          ? `<img src="${balisa.imatge}" alt="${balisa.nom}">`
           : (balisa.icon || '🏅'))
       : '<img src="icons/icon-512.png" alt="Rutes Planenques" style="width:100%;height:100%;border-radius:50%">';
     document.getElementById('loginqr-titol').innerHTML = balisa
@@ -3751,6 +3754,18 @@ header {
   box-shadow: 0 4px 16px rgba(0,0,0,0.3);
   border-radius: 50%;
   margin-bottom: 1rem;
+}
+/* Quan l'"icona" és en realitat la carta del Capó, es veu sencera i en
+   gran (com a la celebració de desbloqueig), no retallada en un cercle
+   petit — perdria el nom de la carta i mig personatge. */
+#pantalla-login-qr.fons-capona .intro-logo.intro-logo-carta {
+  width: auto; height: auto; background: none; border: none; box-shadow: none;
+  border-radius: 0;
+}
+#pantalla-login-qr.fons-capona .intro-logo.intro-logo-carta img {
+  width: auto; max-width: min(75vw, 300px); max-height: 42vh; object-fit: contain;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
 }
 #pantalla-login-qr.fons-capona .intro-titol {
   font-size: 1.85rem;

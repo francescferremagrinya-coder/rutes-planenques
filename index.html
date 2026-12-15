@@ -580,7 +580,7 @@ const RUTES_INFO = {
       "Però, amb el pas del temps, la masia va quedar enrere i els Capons van haver de buscar un nou refugi. Coneixedors com ningú de les pedres i dels marges, van trobar el lloc perfecte per amagar-se: les barraques de pedra seca escampades pels camps del Pla.",
       "Des d'aleshores, diuen que hi continuen amagats, esperant que algú prou curiós sigui capaç de trobar-los.",
       "T'atreveixes a descobrir on s'amaga cadascun dels vuit Capons?",
-      "Aquesta proposta és diferent de les altres rutes: no cal fer quilòmetres ni desnivell, sinó seguir un radar que et guiarà, pas a pas, cap a cada Capó amagat. Quan hi arribis, una pista t'ajudarà a trobar-lo exactament.",
+      "Aquesta proposta és diferent de les altres rutes: no cal fer quilòmetres ni desnivell, sinó seguir el mapa i les indicacions de camí que et guiaran, pas a pas, cap a cada Capó amagat. Quan hi arribis, una pista t'ajudarà a trobar-lo exactament.",
       "És una gimcana pensada per a famílies: curta, plana i d'accés fàcil, ideal per anar-hi amb infants i descobrir junts les barraques de pedra seca del terme mentre es completa una petita història."
     ],
     paragrafsFinal: [
@@ -689,7 +689,7 @@ function obrirRutaDetall(clau) {
     if (clau === 'capona') {
       btnCta.textContent = '🎯 Comença la gimcana';
       btnCta.onclick = () => { tancarRutaDetall(); iniciarGimcana(); };
-      notaQr.textContent = '🧭 Segueix el radar, troba els Capons amagats entre les barraques i escaneja el seu QR per aconseguir-ne la carta!';
+      notaQr.textContent = '🧭 Segueix el mapa, troba els Capons amagats entre les barraques i escaneja el seu QR per aconseguir-ne la carta!';
     } else if (clau === 'santramon') {
       btnCta.textContent = '🧩 Resol l\'endevinalla';
       btnCta.onclick = () => { tancarRutaDetall(); obrirEndevinalla('B07'); };

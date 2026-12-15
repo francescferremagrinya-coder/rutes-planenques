@@ -2786,7 +2786,9 @@ function iniciaTornadaParking() {
   document.getElementById('gimcana-pista-card').style.display = 'none';
   document.getElementById('btn-tornada-seguretat').style.display = 'none';
   document.getElementById('gimcana-progres').textContent = '🚗 Tornada cap al cotxe';
-  document.getElementById('gimcana-direccio').style.display = 'none';
+  const direccioTornadaEl = document.getElementById('gimcana-direccio');
+  direccioTornadaEl.textContent = 'Agafa el caminet que hi ha darrere la barraca i torna cap al pàrquing.';
+  direccioTornadaEl.style.display = 'block';
   document.getElementById('gimcana-radar-dist').textContent = '—';
   document.getElementById('gimcana-bafarada').textContent = 'Segueix el mapa cap al pàrquing!';
   marcaObjectiuMapa(GIMCANA_PARKING);

@@ -2430,15 +2430,6 @@ function actualitzaPuntMapa(coords) {
 // un marge, en comptes d'un zoom fix que podria deixar l'objectiu fora.
 const GIMCANA_ZOOM_MAX = 2.2;
 const GIMCANA_ZOOM_MARGE = 0.38; // fracció del costat de la caixa que es deixa de marge
-const GIMCANA_ZOOM_MANUAL_MIN = 0.6;
-const GIMCANA_ZOOM_MANUAL_MAX = 2;
-const GIMCANA_ZOOM_ABS_MAX = 4;
-// Multiplicador manual (pinça amb dos dits), independent del càlcul
-// automàtic de dalt — l'automàtic sempre garanteix que els dos punts
-// (jugador + objectiu) hi càpiguen; el manual només hi afegeix marge
-// perquè qui vulgui pugui acostar-se més o allunyar-se una mica, com a
-// qualsevol app de mapes.
-let gimcanaZoomManual = 1;
 function actualitzaZoomMapa() {
   const contingut = document.getElementById('gimcana-mapa-contingut');
   const zona = document.querySelector('.gimcana-mapa-zona');
@@ -2466,7 +2457,6 @@ function actualitzaZoomMapa() {
     zoom = Math.min(GIMCANA_ZOOM_MAX, zoom);
   }
   zoom = Math.max(1, zoom);
-  zoom = Math.min(GIMCANA_ZOOM_ABS_MAX, zoom * gimcanaZoomManual);
 
   contingut.style.transformOrigin = `${midX}% ${midY}%`;
   contingut.style.transform = `scale(${zoom.toFixed(2)})`;
@@ -2488,12 +2478,6 @@ function angleEntreDits(touches) {
   return Math.atan2(dy, dx) * 180 / Math.PI;
 }
 
-function distanciaEntreDits(touches) {
-  const dx = touches[1].clientX - touches[0].clientX;
-  const dy = touches[1].clientY - touches[0].clientY;
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
 // Diferència angular normalitzada a (-180, 180] — necessari perquè atan2 fa
 // un salt brusc de +180° a -180° (o al revés) quan els dits creuen aquest
 // punt mentre giren; sense normalitzar, un gest suau de pocs graus es podria
@@ -2503,13 +2487,10 @@ function diferenciaAngular(actual, anterior) {
   return ((d + 180) % 360 + 360) % 360 - 180;
 }
 
-let gimcanaPinchDistAnterior = null; // distància entre dits en l'últim touchstart/touchmove
-
-// Gir + pinça-per-ampliar amb dos dits, tots dos al mateix gest (com
-// qualsevol app de mapes): el gir mou #gimcana-mapa-rotacio, la pinça
-// només ajusta gimcanaZoomManual i delega el redibuixat de l'escala a
-// actualitzaZoomMapa(), que és qui ja sap combinar el zoom automàtic
-// (GPS) amb aquest multiplicador manual.
+// Gir amb dos dits: el gest mou només #gimcana-mapa-rotacio; el zoom es
+// manté purament automàtic (GPS), sense multiplicador manual — la pinça
+// per ampliar es va treure perquè en proves reals de camp el zoom manual
+// no es mantenia bé i l'efecte quedava estrany.
 function configuraGirMapa() {
   const zona = document.querySelector('.gimcana-mapa-zona');
   const rotacio = document.getElementById('gimcana-mapa-rotacio');
@@ -2518,7 +2499,6 @@ function configuraGirMapa() {
   zona.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) {
       gimcanaGirAngleAnterior = angleEntreDits(e.touches);
-      gimcanaPinchDistAnterior = distanciaEntreDits(e.touches);
       rotacio.style.transition = 'none'; // seguiment directe del dit, sense retard
     }
   }, { passive: true });
@@ -2533,21 +2513,12 @@ function configuraGirMapa() {
       gimcanaMapaRotacio += diferenciaAngular(angleActual, gimcanaGirAngleAnterior);
       gimcanaGirAngleAnterior = angleActual;
       rotacio.style.transform = `rotate(${gimcanaMapaRotacio.toFixed(1)}deg)`;
-
-      const distActual = distanciaEntreDits(e.touches);
-      if (gimcanaPinchDistAnterior) {
-        gimcanaZoomManual *= distActual / gimcanaPinchDistAnterior;
-        gimcanaZoomManual = Math.max(GIMCANA_ZOOM_MANUAL_MIN, Math.min(GIMCANA_ZOOM_MANUAL_MAX, gimcanaZoomManual));
-      }
-      gimcanaPinchDistAnterior = distActual;
-      actualitzaZoomMapa();
     }
   }, { passive: false });
 
   zona.addEventListener('touchend', (e) => {
     if (e.touches.length < 2) {
       gimcanaGirAngleAnterior = null;
-      gimcanaPinchDistAnterior = null;
       rotacio.style.transition = '';
     }
   }, { passive: true });
@@ -2725,7 +2696,6 @@ async function iniciarGimcana() {
   gimcanaPropiPct = null;
   gimcanaObjectiuPct = null;
   gimcanaMapaRotacio = 0;
-  gimcanaZoomManual = 1;
   const rotacioEl = document.getElementById('gimcana-mapa-rotacio');
   if (rotacioEl) rotacioEl.style.transform = 'rotate(0deg)';
   mostrarToast('🔊 Activa el volum del mòbil per sentir els avisos del joc!');

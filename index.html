@@ -2662,6 +2662,15 @@ function tocarSoForaCami() {
   } catch {}
 }
 
+// Força la descàrrega d'una imatge per avançat (el navegador la deixa a la
+// memòria cau), per no dependre de tenir bona cobertura just al moment de
+// desbloquejar un Capó — a la Ruta de la Capona hi ha trams amb poca xarxa.
+function precarregaImatge(src) {
+  if (!src) return;
+  const img = new Image();
+  img.src = src;
+}
+
 // Calcula, a partir d'una llista de capons trobats ja en memòria, quin és el
 // proper per buscar — separat de properCapoGimcana() perquè en alguns punts
 // calents (en desbloquejar un Capó) ja tenim aquesta llista d'una lectura
@@ -2750,6 +2759,10 @@ async function comencaRadarGimcana() {
   }
   gimcanaTornant = false;
   gimcanaObjectiuActual = proper;
+  // Precarreguem ja la imatge de la carta mentre encara es busca aquest
+  // Capó (normalment amb millor cobertura que just al costat seu), perquè
+  // quan es desbloquegi ja estigui a la memòria cau del navegador.
+  precarregaImatge(proper.imatge);
 
   document.getElementById('gimcana-parking').style.display = 'none';
   document.getElementById('gimcana-radar').style.display = 'block';

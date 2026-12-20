@@ -2463,10 +2463,20 @@ const GIMCANA_ZOOM_MARGE = 0.38; // fracció del costat de la caixa que es deixa
 // perquè, a qualsevol angle, el cercle inscrit al requadre (el pitjor cas en
 // girar) quedi cobert per la imatge: diagonal / costat curt de la imatge.
 const GIMCANA_ZOOM_COBRIR = Math.hypot(1108, 1420) / Math.min(1108, 1420);
+// Per defecte es veu la vista "rellotge GPS" (ampliada i centrada sobre TU).
+// Però es pot demanar veure el mapa sencer per tenir referència espaial —
+// vegeu toggleMapaSencer() — en aquest cas ignorem tot el càlcul de zoom i
+// centratge de sota i mostrem la imatge completa, tal com es va dibuixar.
+let gimcanaMapaSencerVisible = false;
 function actualitzaZoomMapa() {
   const contingut = document.getElementById('gimcana-mapa-contingut');
   const zona = document.querySelector('.gimcana-mapa-zona');
   if (!contingut || !zona || !gimcanaPropiPct) return;
+
+  if (gimcanaMapaSencerVisible) {
+    contingut.style.transform = 'scale(1) translate(-50%, -50%)';
+    return;
+  }
 
   const p1 = gimcanaPropiPct, p2 = gimcanaObjectiuPct;
 
@@ -2513,6 +2523,30 @@ function actualitzaZoomMapa() {
   }
 
   contingut.style.transform = `scale(${zoom.toFixed(2)}) translate(${(-pxPct).toFixed(3)}%, ${(-pyPct).toFixed(3)}%)`;
+}
+
+// Botó "veure mapa sencer": alterna entre la vista ampliada tipus rellotge
+// GPS (per defecte) i el mapa complet, per poder-se situar d'un cop d'ull
+// sense perdre la vista centrada en tornar-hi a tocar.
+function toggleMapaSencer() {
+  gimcanaMapaSencerVisible = !gimcanaMapaSencerVisible;
+  const btn = document.getElementById('gimcana-mapa-sencer-btn');
+  if (btn) {
+    btn.textContent = gimcanaMapaSencerVisible ? '📍' : '🗺️';
+    btn.title = gimcanaMapaSencerVisible ? 'Tornar a la meva posició' : 'Veure el mapa sencer';
+  }
+  actualitzaZoomMapa();
+}
+// Cada vegada que comença una nova cerca (nou Capó o tornada al pàrquing),
+// tornem a la vista per defecte (ampliada i centrada), perquè ningú es
+// quedi "encallat" mirant el mapa sencer sense voler-ho.
+function resetMapaSencer() {
+  gimcanaMapaSencerVisible = false;
+  const btn = document.getElementById('gimcana-mapa-sencer-btn');
+  if (btn) {
+    btn.textContent = '🗺️';
+    btn.title = 'Veure el mapa sencer';
+  }
 }
 
 // Girar el mapa amb dos dits, com un mapa de paper de veritat — un gest
@@ -2656,6 +2690,7 @@ function obreBinoclesObjectiu() {
   obreBinocles(gimcanaObjectiuFoto360);
 }
 window.obreBinoclesObjectiu = obreBinoclesObjectiu;
+window.toggleMapaSencer = toggleMapaSencer;
 
 async function obreBinocles(foto360) {
   trackEvent('gimcana_binocles_obert');
@@ -2823,6 +2858,7 @@ async function comencaRadarGimcana() {
   document.getElementById('btn-tornada-seguretat').style.display = 'block';
   gimcanaPistaMostrada = false;
   gimcanaDarrerAvisFora = 0;
+  resetMapaSencer();
   // Torna a dalt de tot en començar a buscar un nou Capó: si abans s'havia
   // baixat fins a la pista o el botó d'escanejar, el missatge "Estàs buscant
   // el X Capó" i la indicació de camí quedaven amagats per sobre de la part
@@ -2857,6 +2893,7 @@ function iniciaTornadaParking() {
   gimcanaObjectiuActual = GIMCANA_PARKING;
   gimcanaDarrerAvisFora = 0;
   gimcanaPistaMostrada = false;
+  resetMapaSencer();
 
   document.getElementById('gimcana-parking').style.display = 'none';
   document.getElementById('gimcana-radar').style.display = 'block';
@@ -4838,6 +4875,18 @@ header {
   transition: transform 0.6s ease-out;
 }
 .gimcana-mapa-zona img { width: 100%; display: block; }
+/* Botó per alternar entre la vista ampliada (rellotge GPS, per defecte) i el
+   mapa sencer: viu fora de les capes que es giren i s'amplien, perquè
+   sempre quedi fix a la cantonada de la caixa, es faci el que es faci amb
+   el mapa de sota. */
+.gimcana-mapa-sencer-btn {
+  position: absolute; top: 10px; right: 10px; z-index: 3;
+  width: 38px; height: 38px; border-radius: 50%;
+  background: rgba(26,46,29,0.78); border: 2px solid var(--or);
+  color: var(--crema); font-size: 17px; line-height: 1; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
 #gimcana-mapa-punt {
   position: absolute; width: 18px; height: 18px; border-radius: 50%;
   background: var(--cel); border: 3px solid var(--crema);
@@ -5392,6 +5441,7 @@ header {
           <div id="gimcana-mapa-punt"></div>
         </div>
       </div>
+      <button id="gimcana-mapa-sencer-btn" class="gimcana-mapa-sencer-btn" onclick="toggleMapaSencer()" title="Veure el mapa sencer">🗺️</button>
     </div>
     <div id="gimcana-pista-card" style="display:none">
       <p class="gimcana-pista-titol">🔍 Ets a prop!</p>

@@ -2389,13 +2389,41 @@ function gimcanaTrajecte() {
 // quedava "enganxada" al punt del camí més proper i gairebé no es movia.
 //
 // Ara fem servir una transformació 2D de debò (com es georeferencia un mapa
-// escanejat en un SIG), ajustada per mínims quadrats amb els 9 punts que
-// coneixem amb certesa (el pàrquing i cada Capó: lat/lng real aparellat amb
-// la posició mesurada a mà del seu símbol al dibuix — vegeu posicioMapa a
-// cada balisa). És vàlida per a QUALSEVOL lat/lng, estiguis al camí o no.
+// escanejat en un SIG: "rubber sheeting" amb un thin-plate spline), ajustada
+// amb els 9 punts que coneixem amb certesa (el pàrquing i cada Capó: lat/lng
+// real aparellat amb la posició mesurada a mà del seu símbol al dibuix —
+// vegeu posicioMapa a cada balisa). A diferència d'un simple ajust per
+// mínims quadrats (que no passava exactament per cap dels 9 punts, i per
+// tant el punt blau no queia mai damunt la icona del Capó ni al pàrquing),
+// un thin-plate spline és EXACTE als 9 punts de control i interpola de
+// manera suau entre ells — és vàlid per a QUALSEVOL lat/lng, estiguis al
+// camí o no.
 const GIMCANA_MAPA_REF = { lat0: 41.3586736, lng0: 1.3449338 };
-const GIMCANA_MAPA_COEF_X = [1.70598262, 19.93080064, -0.90981752, 1.48248712, 0.99415906, 59.61861208];
-const GIMCANA_MAPA_COEF_Y = [-13.32133353, 0.47638094, 0.17454760, -0.36745133, 0.46977026, 54.59687224];
+// Punts de control en coordenades locals (la, ln) — mateix ordre que
+// PARKING, CAP01..CAP08.
+const GIMCANA_MAPA_PUNTS = [
+  [2.644900, 0.920200], [1.950600, 0.981600], [0.703600, 0.799200],
+  [-0.535300, 1.278300], [-1.807100, 0.875300], [-2.085000, -2.008400],
+  [-1.789300, -1.588300], [-0.496000, -1.714400], [1.413900, 0.456800]
+];
+const GIMCANA_MAPA_WX = [1.9300729166, -0.9741622611, 2.5210375228, -1.5196209311, 0.7262372912, -0.7018537765, 0.9637904688, 0.0281330308, -2.9736342615];
+const GIMCANA_MAPA_AX = [52.3025204804, 2.9202931527, 21.5986860733];
+const GIMCANA_MAPA_WY = [-0.2107318648, 0.3324693281, 0.3858272115, 0.1824616499, -0.1661779675, 0.6506846810, -0.9226080778, 0.2634665921, -0.5153915525];
+const GIMCANA_MAPA_AY = [54.6583965002, -13.6207043509, -0.2984558421];
+
+// Nucli radial del thin-plate spline: U(r) = r² · ln(r), amb U(0) = 0.
+function gimcanaTpsNucli(r) {
+  return r > 1e-9 ? r * r * Math.log(r) : 0;
+}
+function gimcanaTpsAvalua(la, ln, w, a) {
+  let s = a[0] + a[1] * la + a[2] * ln;
+  for (let i = 0; i < GIMCANA_MAPA_PUNTS.length; i++) {
+    const dla = la - GIMCANA_MAPA_PUNTS[i][0];
+    const dln = ln - GIMCANA_MAPA_PUNTS[i][1];
+    s += w[i] * gimcanaTpsNucli(Math.sqrt(dla * dla + dln * dln));
+  }
+  return s;
+}
 
 // Posicions (en % de la imatge) del punt propi i de l'objectiu, per poder-les
 // fer servir totes dues alhora quan calculem el zoom del mapa.
@@ -2407,11 +2435,9 @@ let gimcanaObjectiuPct = null;
 function llatlngAPercentMapaEnViu(lat, lng) {
   const la = (lat - GIMCANA_MAPA_REF.lat0) * 1000;
   const ln = (lng - GIMCANA_MAPA_REF.lng0) * 1000;
-  const [ax, bx, cx, dx, ex, fx] = GIMCANA_MAPA_COEF_X;
-  const [ay, by, cy, dy, ey, fy] = GIMCANA_MAPA_COEF_Y;
   return {
-    x: ax * la + bx * ln + cx * la * ln + dx * la * la + ex * ln * ln + fx,
-    y: ay * la + by * ln + cy * la * ln + dy * la * la + ey * ln * ln + fy,
+    x: gimcanaTpsAvalua(la, ln, GIMCANA_MAPA_WX, GIMCANA_MAPA_AX),
+    y: gimcanaTpsAvalua(la, ln, GIMCANA_MAPA_WY, GIMCANA_MAPA_AY),
   };
 }
 
@@ -2424,10 +2450,11 @@ function actualitzaPuntMapa(coords) {
   actualitzaZoomMapa();
 }
 
-// Zoom del mapa centrat entre on ets i on és l'objectiu (com fan apps de
-// senderisme a l'estil Wikiloc), calculat només amb GPS: ajusta el nivell
-// de zoom perquè els dos punts quedin sempre dins el requadre visible, amb
-// un marge, en comptes d'un zoom fix que podria deixar l'objectiu fora.
+// Zoom del mapa centrat SEMPRE sobre TU (com fan apps de senderisme a
+// l'estil Wikiloc o Google Maps): el teu punt queda fix al centre de la
+// pantalla (vegeu #gimcana-mapa-contingut) i només calculem quant cal
+// ampliar perquè l'objectiu hi càpiga també, amb un marge, en comptes d'un
+// zoom fix que podria deixar-lo fora.
 const GIMCANA_ZOOM_MAX = 2.2;
 const GIMCANA_ZOOM_MARGE = 0.38; // fracció del costat de la caixa que es deixa de marge
 function actualitzaZoomMapa() {
@@ -2436,21 +2463,18 @@ function actualitzaZoomMapa() {
   if (!contingut || !zona || !gimcanaPropiPct) return;
 
   const p1 = gimcanaPropiPct, p2 = gimcanaObjectiuPct;
-  const midX = p2 ? (p1.x + p2.x) / 2 : p1.x;
-  const midY = p2 ? (p1.y + p2.y) / 2 : p1.y;
 
-  // Distància real (no només horitzontal/vertical) entre els dos punts: com
-  // que el mapa ara es pot girar amb els dits, un càlcul només d'eixos x/y
-  // deixaria de ser vàlid en girar-se (els dos punts ja no quedarien alineats
-  // amb els costats de la caixa). Tractant l'espai necessari com un cercle
-  // (que cap sempre dins el requadre, es giri com es giri), el zoom és
-  // vàlid a qualsevol angle de rotació.
+  // Distància real (no només horitzontal/vertical) entre tu i l'objectiu:
+  // com que el mapa es pot girar amb els dits, un càlcul només d'eixos x/y
+  // deixaria de ser vàlid en girar-se. Tractant l'espai necessari com un
+  // cercle centrat en TU (que cap sempre dins el requadre, es giri com es
+  // giri), el zoom és vàlid a qualsevol angle de rotació.
   let zoom = GIMCANA_ZOOM_MAX;
   const rect = zona.getBoundingClientRect();
   if (p2 && rect.width && rect.height) {
     const dxPx = Math.abs(p1.x - p2.x) / 100 * rect.width;
     const dyPx = Math.abs(p1.y - p2.y) / 100 * rect.height;
-    const radiNecessari = Math.sqrt(dxPx * dxPx + dyPx * dyPx) / 2;
+    const radiNecessari = Math.sqrt(dxPx * dxPx + dyPx * dyPx);
     const costatMenor = Math.min(rect.width, rect.height);
     const radiDisponible = costatMenor / 2 - costatMenor * GIMCANA_ZOOM_MARGE;
     zoom = radiNecessari > 1 ? radiDisponible / radiNecessari : GIMCANA_ZOOM_MAX;
@@ -2458,8 +2482,7 @@ function actualitzaZoomMapa() {
   }
   zoom = Math.max(1, zoom);
 
-  contingut.style.transformOrigin = `${midX}% ${midY}%`;
-  contingut.style.transform = `scale(${zoom.toFixed(2)})`;
+  contingut.style.transform = `scale(${zoom.toFixed(2)}) translate(${(-p1.x).toFixed(3)}%, ${(-p1.y).toFixed(3)}%)`;
 }
 
 // Girar el mapa amb dos dits, com un mapa de paper de veritat — un gest
@@ -2770,6 +2793,11 @@ async function comencaRadarGimcana() {
   document.getElementById('btn-tornada-seguretat').style.display = 'block';
   gimcanaPistaMostrada = false;
   gimcanaDarrerAvisFora = 0;
+  // Torna a dalt de tot en començar a buscar un nou Capó: si abans s'havia
+  // baixat fins a la pista o el botó d'escanejar, el missatge "Estàs buscant
+  // el X Capó" i la indicació de camí quedaven amagats per sobre de la part
+  // visible de la pantalla.
+  document.getElementById('pantalla-gimcana').scrollTop = 0;
 
   const idx = gimcanaCapons().findIndex(c => c.id === proper.id);
   document.getElementById('gimcana-progres').textContent = `Estàs buscant el ${GIMCANA_ORDINALS[idx]} Capó`;
@@ -4752,23 +4780,31 @@ header {
 .gimcana-btn-seguretat { background: rgba(192,82,74,0.12); color: #E8B9B5; border-color: #C0524A; }
 .gimcana-btn-seguretat:hover { background: rgba(192,82,74,0.22); }
 .gimcana-mapa-zona {
-  position: relative; width: 100%; border-radius: 14px; overflow: hidden;
+  position: relative; width: 100%; aspect-ratio: 1108 / 1420;
+  border-radius: 14px; overflow: hidden;
   margin-bottom: 1rem; border: 1px solid rgba(212,168,67,0.3);
   touch-action: none; /* el gest de dos dits gira el mapa, no fa zoom de la pàgina */
 }
-/* Contenidor que s'escala (zoom) centrat entre on ets i l'objectiu — separat
-   de .gimcana-mapa-zona perquè aquesta mantingui overflow:hidden i retalli
-   la part ampliada en comptes de desbordar la targeta. */
-/* Capa de rotació (gest de dos dits), separada de la de zoom perquè cadascuna
-   giri/escali al voltant del seu propi punt: aquesta sempre pivota al centre
-   de la pantalla (com un mapa de paper real), independentment d'on siguis o
-   on sigui l'objectiu. */
+/* Capa de rotació (gest de dos dits): ocupa tota la caixa i gira sempre al
+   voltant del seu propi centre — que és exactament on es fixa el teu propi
+   punt (vegeu #gimcana-mapa-contingut), així que el gir sempre pivota sobre
+   TU, mai sobre l'objectiu ni sobre cap altre punt, i mai se'n va fora dels
+   marges per molt que giris. */
 #gimcana-mapa-rotacio {
+  position: absolute; inset: 0;
   transform-origin: 50% 50%;
   transition: transform 0.3s ease-out;
 }
+/* Contenidor que s'escala (zoom) i es desplaça perquè el TEU punt quedi
+   sempre exactament al centre de la pantalla (com qualsevol app de mapes):
+   el seu propi origen de transformació (0,0, la cantonada on el posicionem)
+   és fix al centre de la caixa; translate(-X%,-Y%) mou la imatge de manera
+   que el píxel on ets tu caigui damunt aquest punt fix, i scale() amplia al
+   voltant d'ell sense moure'l mai — per això el punt blau no es desplaça
+   mai cap a una vora en ampliar ni en girar. */
 #gimcana-mapa-contingut {
-  position: relative;
+  position: absolute; left: 50%; top: 50%; width: 100%;
+  transform-origin: 0 0;
   transition: transform 0.6s ease-out;
 }
 .gimcana-mapa-zona img { width: 100%; display: block; }
@@ -4824,8 +4860,8 @@ header {
   0%, 100% { box-shadow: 0 0 0 0 rgba(212,168,67,0.4); }
   50% { box-shadow: 0 0 22px 4px rgba(212,168,67,0.4); }
 }
-.gimcana-pista-titol { color: var(--or); font-weight: 700; font-size: 1.1rem; margin-bottom: 0.6rem; }
-.gimcana-pista-text { font-style: italic; font-size: 1.1rem; line-height: 1.6; margin-bottom: 1rem; white-space: pre-line; }
+.gimcana-pista-titol { color: var(--or); font-weight: 700; font-size: 1.3rem; text-align: center; margin-bottom: 0.6rem; }
+.gimcana-pista-text { font-style: italic; font-size: 1.15rem; line-height: 1.6; margin-bottom: 1rem; white-space: pre-line; text-align: center; }
 
 /* ── Binocles: foto 360 orientativa, a pantalla completa (arrossegable en
    totes direccions) amb una vinyeta fosca molt suau a les vores com a únic

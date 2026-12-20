@@ -2457,6 +2457,12 @@ function actualitzaPuntMapa(coords) {
 // zoom fix que podria deixar-lo fora.
 const GIMCANA_ZOOM_MAX = 2.2;
 const GIMCANA_ZOOM_MARGE = 0.38; // fracció del costat de la caixa que es deixa de marge
+// Zoom mínim perquè la imatge (1108×1420 px) cobreixi sempre tota la caixa,
+// es giri com es giri: si no s'amplia prou, en girar el mapa apareixen
+// racons sense dibuix (es veu el fons fosc per les cantonades). Es calcula
+// perquè, a qualsevol angle, el cercle inscrit al requadre (el pitjor cas en
+// girar) quedi cobert per la imatge: diagonal / costat curt de la imatge.
+const GIMCANA_ZOOM_COBRIR = Math.hypot(1108, 1420) / Math.min(1108, 1420);
 function actualitzaZoomMapa() {
   const contingut = document.getElementById('gimcana-mapa-contingut');
   const zona = document.querySelector('.gimcana-mapa-zona');
@@ -2480,9 +2486,33 @@ function actualitzaZoomMapa() {
     zoom = radiNecessari > 1 ? radiDisponible / radiNecessari : GIMCANA_ZOOM_MAX;
     zoom = Math.min(GIMCANA_ZOOM_MAX, zoom);
   }
-  zoom = Math.max(1, zoom);
+  zoom = Math.max(GIMCANA_ZOOM_COBRIR, zoom);
 
-  contingut.style.transform = `scale(${zoom.toFixed(2)}) translate(${(-p1.x).toFixed(3)}%, ${(-p1.y).toFixed(3)}%)`;
+  // Evitem que es vegi el fons per les vores: si el teu punt és a prop d'una
+  // cantonada del dibuix (com el pàrquing), centrar-lo exactament deixaria
+  // part del requadre fora de la imatge en girar. El límit és circular (no
+  // per eixos): el centre de la imatge ampliada no es pot allunyar del
+  // centre del requadre més que "radi inscrit de la imatge − mig diagonal
+  // del requadre", o alguna cantonada quedaria sense cobrir a algun angle.
+  // "Enganxem" el centratge just a dins d'aquest límit — el punt deixa
+  // d'estar al centre exacte només en aquests casos extrems de vora.
+  let pxPct = p1.x, pyPct = p1.y;
+  if (rect.width && rect.height) {
+    const cx = rect.width / 2, cy = rect.height / 2;
+    let dx = p1.x / 100 * rect.width - cx;
+    let dy = p1.y / 100 * rect.height - cy;
+    const migDiagonal = Math.hypot(rect.width, rect.height) / 2;
+    const desviacioMax = Math.max(0, zoom * Math.min(rect.width, rect.height) / 2 - migDiagonal);
+    const desviacio = Math.hypot(dx, dy);
+    if (desviacio > desviacioMax && desviacio > 0) {
+      const factor = desviacioMax / desviacio;
+      dx *= factor; dy *= factor;
+    }
+    pxPct = (dx + cx) / rect.width * 100;
+    pyPct = (dy + cy) / rect.height * 100;
+  }
+
+  contingut.style.transform = `scale(${zoom.toFixed(2)}) translate(${(-pxPct).toFixed(3)}%, ${(-pyPct).toFixed(3)}%)`;
 }
 
 // Girar el mapa amb dos dits, com un mapa de paper de veritat — un gest

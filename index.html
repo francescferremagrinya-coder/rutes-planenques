@@ -963,21 +963,26 @@ onAuthStateChanged(auth, async (user) => {
     carregarPerfil();
     escoltarRanking();
     processarCoaQRPendent();
-    // Si s'ha arribat amb el QR d'inici de ruta (p.ex. el cartell del
-    // pàrquing de la Capona) i la pantalla principal ja és visible,
-    // obrim directament la fitxa amb les instruccions.
-    const rutaPendent = sessionStorage.getItem('ruta_pendent');
-    if (rutaPendent) {
-      sessionStorage.removeItem('ruta_pendent');
-      const potVeureRuta = rutaPendent !== 'capona' || potVeureCapona;
-      if (avisVist && !introPendent && potVeureRuta) {
-        obrirRutaDetall(rutaPendent);
-      }
-    }
+    // Els usuaris nous encara han de passar per l'avís legal i la intro: en
+    // aquest cas la ruta s'obre en tancar-los (vegeu obrirRutaPendent).
+    if (avisVist && !introPendent) obrirRutaPendent();
   } else {
     mostrarLoginSenseSessio();
   }
 });
+
+// Si s'ha arribat amb el QR d'inici de ruta (p.ex. el cartell del pàrquing de
+// la Capona) o amb un enllaç "?ruta=...", obre la fitxa amb les instruccions.
+// Només s'ha de cridar quan la pantalla principal ja és visible: fins llavors
+// la ruta es conserva a sessionStorage perquè un usuari nou no la perdi.
+function obrirRutaPendent() {
+  const ruta = sessionStorage.getItem('ruta_pendent');
+  if (!ruta) return;
+  sessionStorage.removeItem('ruta_pendent');
+  if (!RUTES_INFO[ruta]) return;
+  const potVeureRuta = ruta !== 'capona' || MOSTRAR_RUTA_CAPONA || esAdmin || TESTERS_CAPONA.includes(usuariActual?.email);
+  if (potVeureRuta) obrirRutaDetall(ruta);
+}
 
 // Si s'ha arribat escanejant un QR físic sense tenir sessió iniciada (per
 // exemple, algú que encara no coneix l'app), es mostra una pantalla de
@@ -1104,7 +1109,9 @@ async function assegurarPerfil(user) {
 }
 
 async function tancarIntro() {
+  introPendent = false;
   mostrarPantalla('joc');
+  obrirRutaPendent();
   if (usuariActual) {
     const ref = doc(db, 'usuaris', usuariActual.uid);
     updateDoc(ref, { introVista: true }).catch(() => {});
@@ -1113,6 +1120,7 @@ async function tancarIntro() {
 
 async function tancarAvisLegal() {
   mostrarPantalla(introPendent ? 'intro' : 'joc');
+  if (!introPendent) obrirRutaPendent();
   trackEvent('avis_legal_acceptat');
   if (usuariActual) {
     const ref = doc(db, 'usuaris', usuariActual.uid);

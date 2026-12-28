@@ -255,6 +255,21 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Surt del bosc en direcció a les vinyes i gira a mà dreta seguint el camí. Abans del primer tomb, estigues atent!",
+    // Guia pas a pas (vegeu "GUIA DELS CAPONS"). "tram" i "fins" són índexs de
+    // GIMCANA_TRAJECTE_GPX; sense "fins", el pas acaba al mateix Capó.
+    // "marge": metres abans (−) o després (+) d'aquest punt on acaba el pas.
+    guia: {
+      imatge: "medalles/guia-margeter.webp",
+      salutacio: "M'has trobat!",
+      text: "Ara busca el meu company. Surt del bosc cap a les vinyes i gira a mà dreta pel camí.",
+      tram: [4, 11],
+      passos: [
+        { fins: 7, marge: -30, icona: "recte", titol: "Surt del bosc", detall: "en direcció a les vinyes", frase: "Cap a les vinyes, som-hi!" },
+        { fins: 7, marge: 8, icona: "dreta", titol: "Gira a mà dreta", detall: "en sortir del bosc", metres: true, frase: "Ara ve el gir. A la dreta!" },
+        { marge: -40, icona: "recte", titol: "Segueix el camí", detall: "tot recte", frase: "Molt bé! Sempre pel camí." },
+        { icona: "ull", titol: "Estigues atent!", detall: "és abans del primer tomb", frase: "Ja el tens a prop. Mira bé!" }
+      ]
+    },
     pista: "Bolets amunt, bolets avall,\nsempre en busco pel meu voltant!\nDel camí ample m'he apartat,\ni a dalt del talús he pujat.\nSi mires bé prop del pi,\npotser em trobaràs per allí.",
     conte: "Has trobat el Capó Boletaire! A la tardor, quan plou, aquests boscos s'omplen de bolets, i buscar-los ha estat durant generacions una activitat habitual per a moltes famílies del territori. Continua explorant, encara queden més Capons per trobar!"
   },
@@ -2210,7 +2225,7 @@ async function mostrarCelebracio(balisa, nouNivell, properSeguent) {
   if (balisa.gimcana) {
     if (properSeguent) {
       btnEl.textContent = 'Segueix buscant';
-      btnEl.onclick = () => { tancarCelebracio(); mostrarPantalla('gimcana'); comencaRadarGimcana(); };
+      btnEl.onclick = () => { tancarCelebracio(); mostrarPantalla('gimcana'); comencaRadarGimcana(true); };
     } else {
       // Últim Capó trobat: en tancar, encadenem la celebració de la medalla final
       btnEl.textContent = 'Veure la medalla final 🏆';
@@ -2276,7 +2291,13 @@ function alliberarWakeLock() {
   if (gimcanaWakeLock) { gimcanaWakeLock.release().catch(() => {}); gimcanaWakeLock = null; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && gimcanaWatchId !== null && !gimcanaWakeLock) activarWakeLock();
+  if (document.visibilityState !== 'visible' || gimcanaWatchId === null) return;
+  if (!gimcanaWakeLock) activarWakeLock();
+  // En desbloquejar el mòbil, alguns navegadors deixen el seguiment GPS mort:
+  // el tornem a engegar perquè el punt no es quedi congelat.
+  navigator.geolocation.clearWatch(gimcanaWatchId);
+  gimcanaWatchId = null;
+  activarSeguimentGimcana();
 });
 
 // ════════════════════════════════════════════════════════
@@ -2833,9 +2854,205 @@ function activarSeguimentGimcana() {
   }
 }
 
+// ════════════════════════════════════════════════════════
+//  GUIA DELS CAPONS — cada Capó t'acompanya fins al següent
+//
+//  El rumb surt de cap on CAMINES (diferència entre posicions GPS), no de la
+//  brúixola: no demana permís, no s'ha de calibrar i, si el mòbil es bloqueja,
+//  es recupera sol al cap de quatre passes. Parat no es pot saber cap on mires.
+//
+//  De moment en proves: només la veuen l'admin i els testers.
+// ════════════════════════════════════════════════════════
+const GUIA_ICONES = {
+  recte: '<path d="M20 35V7M9 17 20 6l11 11"/>',
+  dreta: '<path d="M9 35V21a6 6 0 0 1 6-6h17M24 6l9 9-9 9"/>',
+  esquerra: '<path d="M31 35V21a6 6 0 0 0-6-6H8M16 6l-9 9 9 9"/>',
+  ull: '<path d="M4 20s6-10 16-10 16 10 16 10-6 10-16 10S4 20 4 20Z"/><circle cx="20" cy="20" r="3.5"/>',
+  torna: '<path d="M30 35V16a9 9 0 0 0-18 0v13M5 22l7 8 7-8"/>'
+};
+function guiaActiva() {
+  return esAdmin || TESTERS_CAPONA.includes(usuariActual?.email);
+}
+
+let gimcanaRumb = null;    // graus respecte al nord, o null si encara no se sap
+let gimcanaRumbRef = null; // última posició des d'on hem mesurat
+let gimcanaRumbHora = 0;
+function reiniciaRumb() { gimcanaRumb = null; gimcanaRumbRef = null; }
+function actualitzaRumb(coords) {
+  const ara = Date.now();
+  if (ara - gimcanaRumbHora > 20000) reiniciaRumb(); // mòbil bloquejat o molta estona sense GPS
+  gimcanaRumbHora = ara;
+  const pos = { lat: coords.latitude, lng: coords.longitude };
+  if (!gimcanaRumbRef) { gimcanaRumbRef = pos; return; }
+  // Cal haver-se mogut més que el que balla el GPS perquè la direcció sigui certa
+  const minim = Math.min(25, Math.max(8, coords.accuracy || 0));
+  if (calcularDistancia(gimcanaRumbRef.lat, gimcanaRumbRef.lng, pos.lat, pos.lng) < minim) return;
+  gimcanaRumb = rumbEntre(gimcanaRumbRef, pos);
+  gimcanaRumbRef = pos;
+}
+function rumbEntre(a, b) {
+  const est = (b.lng - a.lng) * Math.cos(a.lat * Math.PI / 180);
+  return Math.atan2(est, b.lat - a.lat) * 180 / Math.PI;
+}
+
+// Feix blau que surt del teu punt cap on camines
+function actualitzaFeixMapa() {
+  const feix = document.getElementById('gimcana-mapa-feix');
+  const pos = gimcanaPosSuau;
+  if (!feix) return;
+  if (gimcanaRumb === null || !gimcanaPropiPct || !guiaActiva()) { feix.style.display = 'none'; return; }
+  const a = gimcanaRumb * Math.PI / 180;
+  const davant = llatlngAPercentMapaEnViu(
+    pos.lat + 10 * Math.cos(a) / 111320,
+    pos.lng + 10 * Math.sin(a) / (111320 * Math.cos(pos.lat * Math.PI / 180)));
+  const angle = Math.atan2((davant.y - gimcanaPropiPct.y) * 1420, (davant.x - gimcanaPropiPct.x) * 1108) * 180 / Math.PI;
+  feix.style.left = gimcanaPropiPct.x + '%';
+  feix.style.top = gimcanaPropiPct.y + '%';
+  feix.style.setProperty('--angle', angle.toFixed(1) + 'deg');
+  feix.style.display = 'block';
+}
+
+// On ets dins d'un tram: metres fets des de l'inici, separació del camí i
+// direcció que porta el camí en aquell punt.
+function situaAlTram(lat, lng, punts) {
+  let millor = null, fets = 0;
+  for (let i = 0; i < punts.length - 1; i++) {
+    const a = punts[i], b = punts[i + 1];
+    const mLng = 111320 * Math.cos(a.lat * Math.PI / 180);
+    const bx = (b.lng - a.lng) * mLng, by = (b.lat - a.lat) * 111320;
+    const px = (lng - a.lng) * mLng, py = (lat - a.lat) * 111320;
+    const llarg = Math.hypot(bx, by);
+    const t = llarg ? Math.max(0, Math.min(1, (px * bx + py * by) / (llarg * llarg))) : 0;
+    const lluny = Math.hypot(px - t * bx, py - t * by);
+    if (!millor || lluny < millor.lluny) millor = { fets: fets + t * llarg, lluny, rumb: rumbEntre(a, b), i };
+    fets += llarg;
+  }
+  return millor;
+}
+
+let guiaCapo = null;   // Capó que s'està buscant amb guia, o null
+let guiaPas = -1;
+let guiaMaxFets = 0;
+function iniciaGuia(capo) {
+  guiaCapo = capo && capo.guia && guiaActiva() ? capo : null;
+  guiaPas = -1;
+  guiaMaxFets = 0;
+  reiniciaRumb();
+  document.getElementById('gimcana-radar').classList.toggle('amb-guia', !!guiaCapo);
+  document.getElementById('gimcana-pas').style.display = guiaCapo ? 'flex' : 'none';
+  if (!guiaCapo) return;
+  document.getElementById('gimcana-direccio').style.display = 'none';
+  document.getElementById('gimcana-guia-img').src = guiaCapo.guia.imatge;
+  pintaPas(guiaCapo.guia.passos[0], null);
+}
+
+function pintaPas(pas, metres) {
+  document.getElementById('gimcana-pas-icona').innerHTML = GUIA_ICONES[pas.icona];
+  document.getElementById('gimcana-pas-titol').textContent = pas.titol;
+  const quan = metres === null || !pas.metres ? '' : metres <= 8 ? 'ara, ' : `d'aquí a ${Math.round(metres / 5) * 5} m, `;
+  document.getElementById('gimcana-pas-detall').textContent = quan + pas.detall;
+}
+
+function actualitzaGuia(coords, distCapo) {
+  if (!guiaCapo) return false;
+  const { tram, passos } = guiaCapo.guia;
+  const punts = gimcanaTrajecte().slice(tram[0], tram[1] + 1);
+  const ets = situaAlTram(coords.latitude, coords.longitude, punts);
+  const final = situaAlTram(guiaCapo.lat, guiaCapo.lng, punts).fets;
+  const metresFins = pas => {
+    if (pas.fins === undefined) return final;
+    let m = 0;
+    for (let i = tram[0]; i < pas.fins; i++) {
+      const a = GIMCANA_TRAJECTE_GPX[i], b = GIMCANA_TRAJECTE_GPX[i + 1];
+      m += calcularDistancia(a.lat, a.lng, b.lat, b.lng);
+    }
+    return m;
+  };
+
+  const bafarada = document.getElementById('gimcana-bafarada');
+  if (ets.lluny > 30) {
+    pintaPas({ icona: 'torna', titol: 'Torna cap al camí', detall: 'busca la línia del mapa' }, null);
+    bafarada.textContent = "T'has desviat una mica. Mira el mapa!";
+    guiaPas = -1;
+    return true;
+  }
+
+  // Com pitjor és el GPS, més cal recular perquè ens creguem que vas enrere
+  const tolerancia = Math.min(40, Math.max(12, 2 * (coords.accuracy || 0)));
+  let nou = passos.findIndex((p, i) => i === passos.length - 1 || ets.fets < metresFins(p) + (p.marge || 0));
+  // Tornar a un pas anterior només si s'ha reculat de debò, no perquè balli el GPS
+  if (nou < guiaPas && ets.fets > metresFins(passos[nou]) + (passos[nou].marge || 0) - tolerancia) nou = guiaPas;
+  const pas = passos[nou];
+  if (nou !== guiaPas) {
+    if (guiaPas !== -1 && nou > guiaPas) avisaPasNou();
+    guiaPas = nou;
+  }
+  pintaPas(pas, metresFins(pas) - ets.fets);
+
+  const contra = gimcanaRumb !== null && Math.abs(diferenciaAngular(gimcanaRumb, ets.rumb)) > 130;
+  if (!contra) guiaMaxFets = ets.fets;
+  if (contra && guiaMaxFets - ets.fets > tolerancia + 3 && distCapo > 30) {
+    pintaPas({ icona: 'torna', titol: 'Fes mitja volta', detall: 'estàs tornant enrere' }, null);
+    bafarada.textContent = "Ep, que vas al revés!";
+  } else if (gimcanaRumb === null) {
+    bafarada.textContent = "Fes quatre passes i et diré cap on vas!";
+  } else {
+    bafarada.textContent = pas.frase;
+  }
+  return true;
+}
+
+function avisaPasNou() {
+  if (navigator.vibrate) navigator.vibrate(180);
+  try {
+    const ctx = obtenirAudioCtxGimcana();
+    tocarNotaCampana(ctx, ctx.currentTime, 659, 0, 0.5, 0.25);
+    tocarNotaCampana(ctx, ctx.currentTime, 880, 0.16, 0.7, 0.25);
+  } catch {}
+}
+
+function obreSalutacioGuia(capo) {
+  if (!capo.guia || !guiaActiva()) return;
+  document.getElementById('guia-salutacio-img').src = capo.guia.imatge;
+  document.getElementById('guia-salutacio-titol').textContent = capo.guia.salutacio;
+  document.getElementById('guia-salutacio-text').textContent = capo.guia.text;
+  document.getElementById('guia-salutacio').style.display = 'flex';
+}
+window.tancaSalutacioGuia = () => { document.getElementById('guia-salutacio').style.display = 'none'; };
+
+// Mode de prova (admin): el tram amb guia, amb el GPS de veritat o simulant
+// la caminada des de casa. No desa res ni desbloqueja cap Capó.
+let guiaSimulacio = null;
+function aturaSimulacioGuia() { clearInterval(guiaSimulacio); guiaSimulacio = null; }
+window.debugProvaGuia = (simula) => {
+  if (!esAdmin) return;
+  aturaSimulacioGuia();
+  const capo = gimcanaCapons().find(c => c.guia);
+  if (simula) aturaSeguimentGimcanaGPS(); else activarSeguimentGimcana();
+  mostraCercaCapo(capo, true);
+  if (!simula) return;
+  const [ini, fi] = capo.guia.tram;
+  const cami = GIMCANA_TRAJECTE_GPX.slice(ini, fi).concat([{ lat: capo.lat, lng: capo.lng }]);
+  let k = 0, fets = 0;
+  guiaSimulacio = setInterval(() => {
+    if (document.getElementById('pantalla-gimcana').style.display === 'none') { aturaSimulacioGuia(); return; }
+    if (document.getElementById('guia-salutacio').style.display !== 'none') return;
+    let a = cami[k], b = cami[k + 1], d = calcularDistancia(a.lat, a.lng, b.lat, b.lng);
+    while (fets > d) {
+      fets -= d; k++;
+      if (k >= cami.length - 1) { aturaSimulacioGuia(); return; }
+      a = cami[k]; b = cami[k + 1]; d = calcularDistancia(a.lat, a.lng, b.lat, b.lng);
+    }
+    const t = d ? fets / d : 0;
+    actualitzaRadarGimcana({ latitude: a.lat + (b.lat - a.lat) * t, longitude: a.lng + (b.lng - a.lng) * t, accuracy: 5 });
+    fets += 4;
+  }, 900);
+};
+
 const GIMCANA_ORDINALS = ['primer', 'segon', 'tercer', 'quart', 'cinquè', 'sisè', 'setè', 'vuitè'];
 
-async function comencaRadarGimcana() {
+async function comencaRadarGimcana(acabaDeTrobar = false) {
+  aturaSimulacioGuia();
   activarSeguimentGimcana();
 
   const proper = await properCapoGimcana();
@@ -2844,12 +3061,18 @@ async function comencaRadarGimcana() {
     tancarGimcana();
     return;
   }
+  mostraCercaCapo(proper, acabaDeTrobar);
+}
+
+function mostraCercaCapo(proper, acabaDeTrobar) {
   gimcanaTornant = false;
   gimcanaObjectiuActual = proper;
   // Precarreguem ja la imatge de la carta mentre encara es busca aquest
   // Capó (normalment amb millor cobertura que just al costat seu), perquè
   // quan es desbloquegi ja estigui a la memòria cau del navegador.
   precarregaImatge(proper.imatge);
+  const seguent = gimcanaCapons()[gimcanaCapons().findIndex(c => c.id === proper.id) + 1];
+  if (seguent?.guia && guiaActiva()) precarregaImatge(seguent.guia.imatge);
 
   document.getElementById('gimcana-parking').style.display = 'none';
   document.getElementById('gimcana-radar').style.display = 'block';
@@ -2869,9 +3092,14 @@ async function comencaRadarGimcana() {
   const direccioEl = document.getElementById('gimcana-direccio');
   direccioEl.textContent = proper.direccio || '';
   direccioEl.style.display = proper.direccio ? 'block' : 'none';
+  iniciaGuia(proper);
+  if (acabaDeTrobar) obreSalutacioGuia(proper);
   marcaTrobatsMapa(idx);
   marcaObjectiuMapa(proper);
-  if (gimcanaUltimesCoords) actualitzaPuntMapa(gimcanaUltimesCoords);
+  // Metres i missatge del Capó nou de seguida, sense esperar la propera lectura
+  // de GPS: si no, s'hi quedaven uns segons els "0 m" del que acabes de trobar.
+  document.getElementById('gimcana-radar-dist').textContent = '—';
+  if (gimcanaUltimesCoords) actualitzaRadarGimcana(gimcanaUltimesCoords);
 }
 
 // Botó de seguretat: permet tornar al pàrquing en qualsevol moment de la
@@ -2894,6 +3122,8 @@ function iniciaTornadaParking(totsTrobats = false) {
   gimcanaObjectiuActual = GIMCANA_PARKING;
   gimcanaDarrerAvisFora = 0;
   gimcanaPistaMostrada = false;
+  aturaSimulacioGuia();
+  iniciaGuia(null);
   resetMapaSencer();
 
   document.getElementById('gimcana-parking').style.display = 'none';
@@ -2914,7 +3144,9 @@ function iniciaTornadaParking(totsTrobats = false) {
 window.iniciaTornadaParking = iniciaTornadaParking;
 
 function actualitzaRadarGimcana(coords) {
+  actualitzaRumb(coords);
   actualitzaPuntMapa(coords);
+  actualitzaFeixMapa();
 
   // El mòbil ja sap si la seva pròpia lectura de GPS és imprecisa (coords.accuracy,
   // en metres). Sense aquest avís, l'usuari no té cap manera de saber que el GPS
@@ -2930,7 +3162,9 @@ function actualitzaRadarGimcana(coords) {
 
   const dFinal = calcularDistancia(coords.latitude, coords.longitude, c.lat, c.lng);
   document.getElementById('gimcana-radar-dist').textContent = Math.round(dFinal);
-  document.getElementById('gimcana-bafarada').textContent = gimcanaTornant ? gimcanaMissatgeTornada(dFinal) : gimcanaMissatgeHost(dFinal);
+  if (!actualitzaGuia(coords, dFinal)) {
+    document.getElementById('gimcana-bafarada').textContent = gimcanaTornant ? gimcanaMissatgeTornada(dFinal) : gimcanaMissatgeHost(dFinal);
+  }
 
   if (gimcanaTornant) {
     if (dFinal <= (c.radi || 20)) {
@@ -4991,6 +5225,47 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
   content: '👀'; position: absolute; left: 0; top: -74px;
   transform: translateX(-50%); font-size: 15px; line-height: 1;
 }
+/* Guia dels Capons: feix cap on camines, targeta amb el pas i personatge */
+#gimcana-mapa-feix {
+  position: absolute; width: 0; height: 0; z-index: 2; pointer-events: none;
+  transform: rotate(var(--angle, 0deg)) scale(var(--inv, 1));
+  transition: left 0.6s ease-out, top 0.6s ease-out;
+}
+#gimcana-mapa-feix::before {
+  content: ''; position: absolute; left: 0; top: -36px; width: 66px; height: 72px;
+  background: radial-gradient(circle at 0 50%, rgba(30,123,255,0.8), rgba(30,123,255,0) 72%);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+#gimcana-pas {
+  align-items: center; gap: 0.9rem; text-align: left; margin-bottom: 0.8rem;
+  background: var(--crema); color: var(--fons); border-radius: 16px; padding: 0.7rem 0.9rem;
+}
+#gimcana-pas svg {
+  flex: none; width: 58px; height: 58px; padding: 9px; border-radius: 14px; background: #D8412F;
+  fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+}
+#gimcana-pas b { display: block; font-size: 1.25rem; line-height: 1.15; }
+#gimcana-pas span { display: block; margin-top: 0.15rem; font-size: 0.95rem; line-height: 1.25; }
+#gimcana-guia-img { display: none; }
+.amb-guia .gimcana-guia { position: relative; z-index: 5; display: flex; align-items: flex-end; margin: -78px 0 0.2rem; pointer-events: none; }
+.amb-guia #gimcana-guia-img { display: block; width: 118px; flex: none; margin-left: -8px; filter: drop-shadow(0 4px 7px rgba(0,0,0,0.5)); }
+.amb-guia .gimcana-bafarada {
+  margin: 0 0 1.1rem 0.3rem; max-width: none; text-align: left; font-size: 1rem; line-height: 1.3;
+  border-radius: 18px 18px 18px 4px; padding: 0.75rem 0.95rem; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+/* Amb la pista a la vista, el protagonisme és seu */
+.amb-guia #gimcana-pista-card:not([style*="none"]) + .gimcana-guia { display: none; }
+#guia-salutacio {
+  position: fixed; inset: 0; z-index: 120; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding: 1.2rem 1.2rem calc(1.6rem + env(safe-area-inset-bottom)); text-align: center;
+  background: linear-gradient(rgba(12,24,14,0.35), rgba(12,24,14,0.85)), url('medalles/portada-capona.jpg') center/cover;
+}
+.guia-salutacio-bafarada { background: var(--crema); color: var(--fons); border-radius: 22px; padding: 1.05rem 1.1rem; margin-bottom: 1rem; font-size: 1.18rem; font-weight: 700; line-height: 1.35; }
+.guia-salutacio-bafarada b { color: #B5371F; font-size: 1.35rem; }
+#guia-salutacio img { height: min(46vh, 420px); margin-bottom: -4px; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.55)); animation: guia-saluda 1.8s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes guia-saluda { 0%, 100% { transform: none; } 35% { transform: translateY(-9px) rotate(-1.5deg); } 65% { transform: scaleY(0.985); } }
+#guia-salutacio .btn-principal { position: relative; }
+
 #gimcana-pista-card {
   margin: 1.5rem 0;
   background: linear-gradient(180deg, rgba(212,168,67,0.2), rgba(212,168,67,0.07));
@@ -5501,6 +5776,10 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
   <div id="gimcana-radar" class="gimcana-secc" style="display:none">
     <p class="gimcana-progres" id="gimcana-progres">Buscant un Capó…</p>
     <p class="gimcana-direccio" id="gimcana-direccio" style="display:none"></p>
+    <div id="gimcana-pas" style="display:none">
+      <svg id="gimcana-pas-icona" viewBox="0 0 40 40"></svg>
+      <div><b id="gimcana-pas-titol"></b><span id="gimcana-pas-detall"></span></div>
+    </div>
     <div class="gimcana-mapa-zona">
       <div id="gimcana-mapa-rotacio">
         <div id="gimcana-mapa-contingut">
@@ -5509,6 +5788,7 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
           <div id="gimcana-mapa-trobats"></div>
           <div id="gimcana-mapa-precisio"></div>
           <div id="gimcana-mapa-objectiu" style="display:none" onclick="obreBinoclesObjectiu()"><div class="gimcana-pin"><span id="gimcana-mapa-objectiu-icona"></span></div></div>
+          <div id="gimcana-mapa-feix" style="display:none"></div>
           <div id="gimcana-mapa-punt"></div>
         </div>
       </div>
@@ -5524,9 +5804,22 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
       <button class="btn-principal" onclick="tancarGimcana(false); iniciarEscaner(true)">📷 Escanejar el Capó</button>
     </div>
 
-    <p class="gimcana-bafarada" id="gimcana-bafarada">Segueix el mapa!</p>
+    <div class="gimcana-guia">
+      <img id="gimcana-guia-img" alt="">
+      <p class="gimcana-bafarada" id="gimcana-bafarada">Segueix el mapa!</p>
+    </div>
     <button class="gimcana-calibra-btn" onclick="tancarGimcana(false); iniciarEscaner(true)">📷 Ja el veig, escanejar</button>
     <button class="gimcana-calibra-btn gimcana-btn-seguretat" id="btn-tornada-seguretat" onclick="confirmaTornadaSeguretat()" style="display:none">🚨 Torna cap al cotxe</button>
+  </div>
+
+  <!-- Guia: el Capó que acabes de trobar t'envia cap al següent -->
+  <div id="guia-salutacio" style="display:none">
+    <div class="guia-salutacio-bafarada">
+      <b id="guia-salutacio-titol"></b>
+      <p id="guia-salutacio-text"></p>
+    </div>
+    <img id="guia-salutacio-img" alt="">
+    <button class="btn-principal" onclick="tancaSalutacioGuia()">Som-hi!</button>
   </div>
 
   <!-- Binocles: foto 360 orientativa de l'objectiu actual -->
@@ -5549,6 +5842,10 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
       </div>
       <div class="gimcana-debug-fila">
         <button onclick="debugForcaPistaActual()">Força la pista ara</button>
+      </div>
+      <div class="gimcana-debug-fila">
+        <button onclick="debugProvaGuia(true)">▶ Simula la guia 1→2</button>
+        <button onclick="debugProvaGuia(false)">🥾 Guia 1→2 amb GPS</button>
       </div>
       <p id="gimcana-debug-info"></p>
     </details>

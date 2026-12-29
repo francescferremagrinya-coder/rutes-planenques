@@ -235,6 +235,13 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Dirigeix-te a la primera barraca que veus.",
+    guia: {
+      tram: [0, 4],
+      passos: [
+        { marge: -30, icona: "recte", titol: "Ves cap a la barraca", detall: "la primera que vegis", frase: "Som-hi, comença l'aventura!" },
+        { icona: "ull", titol: "Estigues atent!", detall: "és molt a prop de la barraca", frase: "Ja el tens a prop. Mira bé!" }
+      ]
+    },
     pista: "Pedra a pedra, pam a pam,\nfaig parets i no em canso mai!\nSense cola ni ciment,\nles col·loco amb molt de talent.\n\nAl costat de la barraca em trobaràs,\nprop d'on l'expedició començaràs!",
     conte: "Has trobat el Capó Margeter! Aquestes parets no porten ni un gram de ciment: és la tècnica de la pedra seca, que fa generacions que es fa servir per aixecar barraques i marges encaixant les pedres amb enginy, sense cap material adhesiu. Vinga, segueix buscant els altres Capons!"
   },
@@ -290,6 +297,18 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Segueix pel camí que volteja les vinyes i, quan puguis, gira a l'esquerra per dins les vinyes fins al pou.",
+    guia: {
+      imatge: "medalles/guia-boletaire.webp",
+      salutacio: "Quin bon ull!",
+      text: "Ara busca el meu company. Segueix pel camí que volteja les vinyes i, quan puguis, gira a l'esquerra per dins les vinyes fins al pou.",
+      tram: [11, 16],
+      passos: [
+        { fins: 14, marge: -35, icona: "recte", titol: "Segueix el camí", detall: "voltejant les vinyes", frase: "Vinyes a la vista. Endavant!" },
+        { fins: 14, marge: 8, icona: "esquerra", titol: "Gira a l'esquerra", detall: "per dins les vinyes", metres: true, frase: "Ara ve el gir. A l'esquerra!" },
+        { marge: -28, icona: "recte", titol: "Ves cap al pou", detall: "per dins les vinyes", frase: "Molt bé! Busca el pou." },
+        { icona: "ull", titol: "Estigues atent!", detall: "mira a la vora del pou", frase: "Ja el tens a prop. Mira bé!" }
+      ]
+    },
     pista: "Quan arriba el temps de veremar,\njo no paro de saltar!\nEntre raïms em trobaràs,\ni a prop d'un pal em buscaràs.",
     conte: "Has trobat el Capó Veremador! Cada tardor, quan el raïm estava a punt, calia collir-lo ràpid abans que es fes malbé, i sovint els veïns s'ajudaven entre ells per enllestir la verema a temps. Som-hi, encara falten més Capons per descobrir!"
   },
@@ -310,6 +329,16 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Segueix pel camí vora el marge.",
+    guia: {
+      imatge: "medalles/guia-veremador.webp",
+      salutacio: "Ja em tens!",
+      text: "El meu company no és gaire lluny. Segueix pel camí vora el marge.",
+      tram: [15, 24],
+      passos: [
+        { marge: -40, icona: "recte", titol: "Segueix el camí", detall: "vora el marge", frase: "Sempre vora el marge!" },
+        { icona: "ull", titol: "Estigues atent!", detall: "sense deixar el marge", frase: "Ja el tens a prop. Mira bé!" }
+      ]
+    },
     pista: "Brunzit per aquí, brunzit per allà\nLes abelles no paren de volar.\n\nAmb molta cura recullo la mel,\nmentres elles volen pel cel.\n\nSempre rialleres\ndins les arneres!",
     conte: "Has trobat el Capó Apicultor! Fa temps, molts pagesos col·locaven les arnes dins de forats fets expressament als marges de pedra, aprofitant-ne el refugi natural per protegir les abelles del fred i de la pluja. Segueix el camí, encara hi ha més Capons amagats!"
   },
@@ -330,6 +359,19 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Segueix pel costat del marge i, just abans de la Masia de la Capona, gira a mà dreta, direcció al bosc.",
+    guia: {
+      imatge: "medalles/guia-apicultor.webp",
+      salutacio: "Bzzz... m'has trobat!",
+      text: "Segueix pel costat del marge i, just abans de la Masia de la Capona, gira a mà dreta, direcció al bosc.",
+      tram: [23, 37],
+      passos: [
+        { fins: 25, marge: -35, icona: "recte", titol: "Segueix el camí", detall: "pel costat del marge", frase: "Sempre pel costat del marge!" },
+        { fins: 27, marge: 8, icona: "dreta", titol: "Gira a mà dreta", detall: "seguint el camí", metres: true, frase: "Ara ve el gir. A la dreta!" },
+        { fins: 35, marge: -40, icona: "recte", titol: "Segueix recte", detall: "direcció al bosc", frase: "Una bona estona recte. Ànims!" },
+        { fins: 35, marge: 6, icona: "dreta", titol: "Gira a mà dreta", detall: "cap al bosc", metres: true, frase: "Cap al bosc, a la dreta!" },
+        { icona: "ull", titol: "Estigues atent!", detall: "ja ets al bosc", frase: "Ja el tens a prop. Mira bé!" }
+      ]
+    },
     pista: "Beee, beee! Jo era pastor,\nde les ovelles, el cuidador!\n\nQuan arribava la nit fosqueta,\nel ramat entrava a la caseta.\n\ni jo, al davant,\nme les quedo vigilant!",
     conte: "Has trobat el Capó Pastor! Els corrals de pedra seca com aquest servien per protegir el bestiar de nit, sense portes ni cadenats: només unes bones parets ben altes. Vinga, continua buscant la resta de Capons!"
   },
@@ -350,6 +392,16 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Segueix el senderonet fins a la propera barraca.",
+    guia: {
+      imatge: "medalles/guia-pastor.webp",
+      salutacio: "Beee... m'has trobat!",
+      text: "Segueix el senderonet fins a la propera barraca. No és gens lluny!",
+      tram: [37, 41],
+      passos: [
+        { marge: -28, icona: "recte", titol: "Segueix el senderonet", detall: "fins a la propera barraca", frase: "Pel senderonet, som-hi!" },
+        { icona: "ull", titol: "Estigues atent!", detall: "és a prop de la barraca", frase: "Ja el tens a prop. Mira bé!" }
+      ]
+    },
     pista: "Nyam, nyam, que bo!\nSóc molt llaminer, així sóc jo!\n\nBusco fruita dolça per berenar,\ni una bona ombra on descansar!",
     conte: "Has trobat el Capó Llèpol! Als marges i voltants de les barraques encara hi creixen figueres i altres arbres fruiters que els pagesos plantaven per tenir sempre alguna cosa dolça a mà durant la feina al camp. Segueix endavant, et queden més Capons per trobar!"
   },
@@ -370,6 +422,20 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Segueix el senderonet, fes un tomb a l'esquerra i un altre a la dreta, i busca un caminet amagat a mà dreta fins a la propera barraca.",
+    guia: {
+      imatge: "medalles/guia-llepol.webp",
+      salutacio: "Nyam! M'has trobat!",
+      text: "Segueix el senderonet: fa un tomb a l'esquerra i un altre a la dreta. Després busca un caminet amagat a mà dreta.",
+      tram: [43, 49],
+      passos: [
+        { fins: 44, marge: -18, icona: "recte", titol: "Segueix el senderonet", detall: "de seguida farà un tomb", frase: "Pel senderonet, som-hi!" },
+        { fins: 44, marge: 6, icona: "esquerra", titol: "Tomba a l'esquerra", detall: "seguint el senderonet", metres: true, frase: "Ara, a l'esquerra!" },
+        { fins: 47, marge: -25, icona: "recte", titol: "Segueix el senderonet", detall: "aviat tomba a la dreta", frase: "Ulls ben oberts, que ve un caminet!" },
+        { fins: 47, marge: 8, icona: "dreta", titol: "Busca un caminet amagat", detall: "a mà dreta", metres: true, frase: "Està amagat! Mira a la dreta." },
+        { marge: -32, icona: "recte", titol: "Segueix el caminet", detall: "fins a la propera barraca", frase: "L'has trobat! Endavant." },
+        { icona: "ull", titol: "Estigues atent!", detall: "és a prop de la barraca", frase: "Ja el tens a prop. Mira bé!" }
+      ]
+    },
     pista: "Glup, glup, glup! Quina set!\nNecessito aigua, això és ben cert!\n\nQuan plovia, l'aigua guardaven,\ni així les gotes no s'escapaven.\n\nBusca on la pluja es podia aprofitar,\nque potser m'hi he anat a refrescar!",
     conte: "Has trobat el Capó Assedegat! En un territori on l'aigua escasseja, encara es poden veure cossiols: petites construccions excavades a la roca que recollien i guardaven l'aigua de pluja perquè no se'n perdés ni una gota. Continua la recerca, encara queden Capons per descobrir!"
   },
@@ -390,6 +456,21 @@ const BALISES = [
     qrSimple: true, // QR simplificat (menys mòduls) pensat per gravar/imprimir en petit
     gimcana: true,
     direccio: "Quan vegis una barraca amb una era al davant, agafa el camí que s'obre enmig del marge i dirigeix-t'hi.",
+    guia: {
+      imatge: "medalles/guia-assedegat.webp",
+      salutacio: "Glup! M'has trobat!",
+      text: "Ja només en queda un! Ves cap al camí principal i gira a mà dreta. Quan vegis una barraca amb una era al davant, agafa el camí que s'obre enmig del marge.",
+      tram: [49, 60],
+      passos: [
+        { fins: 51, marge: -30, icona: "recte", titol: "Ves cap al camí ample", detall: "és el camí principal", frase: "Cap al camí principal!" },
+        { fins: 52, marge: 10, icona: "dreta", titol: "Gira a mà dreta", detall: "pel camí principal", metres: true, frase: "Ara ve el gir. A la dreta!" },
+        { fins: 58, marge: -70, icona: "recte", titol: "Segueix el camí", detall: "és una bona estona recte", frase: "Ànims, que és l'últim!" },
+        { fins: 58, marge: -22, icona: "ull", titol: "Busca una barraca", detall: "amb una era al davant", frase: "Mira cap a mà dreta!" },
+        { fins: 58, marge: 8, icona: "dreta", titol: "Gira a mà dreta", detall: "pel camí enmig del marge", metres: true, frase: "Pel camí que s'obre al marge!" },
+        { marge: -28, icona: "recte", titol: "Ves cap a la barraca", detall: "ja la tens al davant", frase: "Xxxt... no facis soroll!" },
+        { icona: "ull", titol: "Estigues atent!", detall: "és a prop de la barraca", frase: "Xxxt... ja el tens a prop!" }
+      ]
+    },
     pista: "Zzz, zzz, zzz... estic adormit,\nhe arribat al final ben rendit!\n\nBusca'm en un racó ben amagat,\non la llum del sol no hi ha arribat.\n\nSóc l'últim Capó que has de trobar,\nperò parla fluixet... que vull descansar!",
     conte: "Has trobat el Capó Dormilega, el darrer de tots! Als dies de molta calor, era habitual que els pagesos s'aturessin a fer la migdiada a l'ombra d'una barraca abans de tornar a la feina. Amb tots els Capons retrobats, la família torna a estar completa — gràcies per fer-los costat!"
   },
@@ -2256,7 +2337,19 @@ function tancarCelebracio() {
 // ════════════════════════════════════════════════════════
 const GIMCANA_PARKING = {
   lat: 41.3613185, lng: 1.3458540, radi: 20, icon: '🚗',
-  posicioMapa: { xPct: 85.29, yPct: 16.20 } // bandereta del mapa (el cotxe aparca allà)
+  posicioMapa: { xPct: 85.29, yPct: 16.20 }, // bandereta del mapa (el cotxe aparca allà)
+  // Tornada un cop trobats tots els Capons
+  guia: {
+    imatge: "medalles/guia-dormilega.webp",
+    salutacio: "Zzz... ens has trobat a tots!",
+    text: "Agafa el caminet que hi ha darrere la barraca i torna cap al pàrquing. Bona nit!",
+    tram: [60, 67],
+    passos: [
+      { fins: 64, icona: "recte", titol: "Agafa el caminet", detall: "darrere la barraca", frase: "Cap al pàrquing... zzz..." },
+      { marge: -35, icona: "recte", titol: "Segueix el camí", detall: "cap al pàrquing", frase: "Ja falta poc!" },
+      { icona: "recte", titol: "Ja hi ets gairebé", detall: "el pàrquing és aquí mateix", frase: "Fins aviat, campions!" }
+    ]
+  }
 };
 let gimcanaWatchId = null;
 let gimcanaUltimesCoords = null;
@@ -2913,8 +3006,10 @@ function actualitzaFeixMapa() {
 }
 
 // On ets dins d'un tram: metres fets des de l'inici, separació del camí i
-// direcció que porta el camí en aquell punt.
-function situaAlTram(lat, lng, punts) {
+// direcció que porta el camí en aquell punt. "anterior" són els metres on eres
+// fa un moment: en un gir tancat els dos braços del camí van molt junts i, si
+// el GPS balla, sense això saltaria de l'un a l'altre.
+function situaAlTram(lat, lng, punts, anterior = null) {
   let millor = null, fets = 0;
   for (let i = 0; i < punts.length - 1; i++) {
     const a = punts[i], b = punts[i + 1];
@@ -2924,7 +3019,9 @@ function situaAlTram(lat, lng, punts) {
     const llarg = Math.hypot(bx, by);
     const t = llarg ? Math.max(0, Math.min(1, (px * bx + py * by) / (llarg * llarg))) : 0;
     const lluny = Math.hypot(px - t * bx, py - t * by);
-    if (!millor || lluny < millor.lluny) millor = { fets: fets + t * llarg, lluny, rumb: rumbEntre(a, b), i };
+    const aqui = fets + t * llarg;
+    const cost = lluny + (anterior === null ? 0 : Math.min(12, 0.3 * Math.abs(aqui - anterior)));
+    if (!millor || cost < millor.cost) millor = { fets: aqui, lluny, cost, rumb: rumbEntre(a, b), i };
     fets += llarg;
   }
   return millor;
@@ -2933,16 +3030,26 @@ function situaAlTram(lat, lng, punts) {
 let guiaCapo = null;   // Capó que s'està buscant amb guia, o null
 let guiaPas = -1;
 let guiaMaxFets = 0;
+let guiaFets = null; // metres del tram a l'última lectura, i quan va ser
+let guiaFetsHora = 0;
 function iniciaGuia(capo) {
   guiaCapo = capo && capo.guia && guiaActiva() ? capo : null;
   guiaPas = -1;
   guiaMaxFets = 0;
+  guiaFets = null;
   reiniciaRumb();
   document.getElementById('gimcana-radar').classList.toggle('amb-guia', !!guiaCapo);
   document.getElementById('gimcana-pas').style.display = guiaCapo ? 'flex' : 'none';
   if (!guiaCapo) return;
   document.getElementById('gimcana-direccio').style.display = 'none';
-  document.getElementById('gimcana-guia-img').src = guiaCapo.guia.imatge;
+  // Fins al primer Capó encara no hi ha ningú que t'acompanyi i, amb poca
+  // cobertura, la imatge pot trigar (o no arribar): mentrestant el missatge va
+  // sol a sota del mapa, sense tapar-lo.
+  const img = document.getElementById('gimcana-guia-img');
+  const radar = document.getElementById('gimcana-radar');
+  radar.classList.add('sense-company');
+  img.onload = () => { if (guiaCapo?.guia.imatge) radar.classList.remove('sense-company'); };
+  if (guiaCapo.guia.imatge) img.src = guiaCapo.guia.imatge;
   pintaPas(guiaCapo.guia.passos[0], null);
 }
 
@@ -2957,7 +3064,10 @@ function actualitzaGuia(coords, distCapo) {
   if (!guiaCapo) return false;
   const { tram, passos } = guiaCapo.guia;
   const punts = gimcanaTrajecte().slice(tram[0], tram[1] + 1);
-  const ets = situaAlTram(coords.latitude, coords.longitude, punts);
+  const ara = Date.now();
+  const ets = situaAlTram(coords.latitude, coords.longitude, punts, ara - guiaFetsHora < 20000 ? guiaFets : null);
+  guiaFets = ets.fets;
+  guiaFetsHora = ara;
   const final = situaAlTram(guiaCapo.lat, guiaCapo.lng, punts).fets;
   const metresFins = pas => {
     if (pas.fins === undefined) return final;
@@ -3012,7 +3122,7 @@ function avisaPasNou() {
 }
 
 function obreSalutacioGuia(capo) {
-  if (!capo.guia || !guiaActiva()) return;
+  if (!capo.guia?.salutacio || !guiaActiva()) return;
   document.getElementById('guia-salutacio-img').src = capo.guia.imatge;
   document.getElementById('guia-salutacio-titol').textContent = capo.guia.salutacio;
   document.getElementById('guia-salutacio-text').textContent = capo.guia.text;
@@ -3024,15 +3134,19 @@ window.tancaSalutacioGuia = () => { document.getElementById('guia-salutacio').st
 // la caminada des de casa. No desa res ni desbloqueja cap Capó.
 let guiaSimulacio = null;
 function aturaSimulacioGuia() { clearInterval(guiaSimulacio); guiaSimulacio = null; }
-window.debugProvaGuia = (simula) => {
+window.debugProvaGuia = (simula, id = document.getElementById('debug-guia-tram').value) => {
   if (!esAdmin) return;
   aturaSimulacioGuia();
-  const capo = gimcanaCapons().find(c => c.guia);
-  if (simula) aturaSeguimentGimcanaGPS(); else activarSeguimentGimcana();
-  mostraCercaCapo(capo, true);
+  const capo = gimcanaCapons().find(c => c.id === id) || GIMCANA_PARKING;
+  activarSeguimentGimcana();
+  if (capo === GIMCANA_PARKING) iniciaTornadaParking(true);
+  else mostraCercaCapo(capo, true);
   if (!simula) return;
+  aturaSeguimentGimcanaGPS();
   const [ini, fi] = capo.guia.tram;
   const cami = GIMCANA_TRAJECTE_GPX.slice(ini, fi).concat([{ lat: capo.lat, lng: capo.lng }]);
+  const llarg = cami.slice(1).reduce((m, b, i) => m + calcularDistancia(cami[i].lat, cami[i].lng, b.lat, b.lng), 0);
+  const pas = Math.max(4, llarg / 45); // cap tram dura més de 45 segons
   let k = 0, fets = 0;
   guiaSimulacio = setInterval(() => {
     if (document.getElementById('pantalla-gimcana').style.display === 'none') { aturaSimulacioGuia(); return; }
@@ -3045,7 +3159,7 @@ window.debugProvaGuia = (simula) => {
     }
     const t = d ? fets / d : 0;
     actualitzaRadarGimcana({ latitude: a.lat + (b.lat - a.lat) * t, longitude: a.lng + (b.lng - a.lng) * t, accuracy: 5 });
-    fets += 4;
+    fets += pas;
   }, 900);
 };
 
@@ -3071,8 +3185,8 @@ function mostraCercaCapo(proper, acabaDeTrobar) {
   // Capó (normalment amb millor cobertura que just al costat seu), perquè
   // quan es desbloquegi ja estigui a la memòria cau del navegador.
   precarregaImatge(proper.imatge);
-  const seguent = gimcanaCapons()[gimcanaCapons().findIndex(c => c.id === proper.id) + 1];
-  if (seguent?.guia && guiaActiva()) precarregaImatge(seguent.guia.imatge);
+  const seguent = gimcanaCapons()[gimcanaCapons().findIndex(c => c.id === proper.id) + 1] || GIMCANA_PARKING;
+  if (seguent.guia && guiaActiva()) precarregaImatge(seguent.guia.imatge);
 
   document.getElementById('gimcana-parking').style.display = 'none';
   document.getElementById('gimcana-radar').style.display = 'block';
@@ -3123,7 +3237,6 @@ function iniciaTornadaParking(totsTrobats = false) {
   gimcanaDarrerAvisFora = 0;
   gimcanaPistaMostrada = false;
   aturaSimulacioGuia();
-  iniciaGuia(null);
   resetMapaSencer();
 
   document.getElementById('gimcana-parking').style.display = 'none';
@@ -3134,6 +3247,9 @@ function iniciaTornadaParking(totsTrobats = false) {
   const direccioTornadaEl = document.getElementById('gimcana-direccio');
   direccioTornadaEl.textContent = 'Agafa el caminet que hi ha darrere la barraca i torna cap al pàrquing.';
   direccioTornadaEl.style.display = 'block';
+  // La tornada de seguretat pot començar des de qualsevol lloc: allà no hi ha guia
+  iniciaGuia(totsTrobats ? GIMCANA_PARKING : null);
+  if (totsTrobats) obreSalutacioGuia(GIMCANA_PARKING);
   document.getElementById('gimcana-radar-dist').textContent = '—';
   document.getElementById('gimcana-bafarada').textContent = 'Segueix el mapa cap al pàrquing!';
   marcaObjectiuMapa(GIMCANA_PARKING);
@@ -5248,7 +5364,9 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
 #gimcana-pas span { display: block; margin-top: 0.15rem; font-size: 0.95rem; line-height: 1.25; }
 #gimcana-guia-img { display: none; }
 .amb-guia .gimcana-guia { position: relative; z-index: 5; display: flex; align-items: flex-end; margin: -78px 0 0.2rem; pointer-events: none; }
-.amb-guia #gimcana-guia-img { display: block; width: 118px; flex: none; margin-left: -8px; filter: drop-shadow(0 4px 7px rgba(0,0,0,0.5)); }
+.amb-guia.sense-company .gimcana-guia { margin-top: 0; }
+.amb-guia.sense-company #gimcana-guia-img { display: none; }
+.amb-guia:not(.sense-company) #gimcana-guia-img { display: block; width: 118px; flex: none; margin-left: -8px; filter: drop-shadow(0 4px 7px rgba(0,0,0,0.5)); }
 .amb-guia .gimcana-bafarada {
   margin: 0 0 1.1rem 0.3rem; max-width: none; text-align: left; font-size: 1rem; line-height: 1.3;
   border-radius: 18px 18px 18px 4px; padding: 0.75rem 0.95rem; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
@@ -5324,7 +5442,8 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
   cursor: pointer; color: var(--or); font-weight: 700; font-size: 0.75rem;
   text-transform: uppercase; letter-spacing: 0.05em;
 }
-.gimcana-debug-fila { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.gimcana-debug-fila { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+#debug-guia-tram { flex: 1 1 100%; padding: 0.6rem; border-radius: 8px; font: inherit; font-size: 0.9rem; }
 .gimcana-debug-fila button {
   flex: 1; font-size: 0.72rem; padding: 0.5rem; border-radius: 8px;
   border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08);
@@ -5844,8 +5963,19 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
         <button onclick="debugForcaPistaActual()">Força la pista ara</button>
       </div>
       <div class="gimcana-debug-fila">
-        <button onclick="debugProvaGuia(true)">▶ Simula la guia 1→2</button>
-        <button onclick="debugProvaGuia(false)">🥾 Guia 1→2 amb GPS</button>
+        <select id="debug-guia-tram" aria-label="Tram de la guia">
+          <option value="CAP01">Guia: pàrquing → 1</option>
+          <option value="CAP02" selected>Guia: 1 → 2</option>
+          <option value="CAP03">Guia: 2 → 3</option>
+          <option value="CAP04">Guia: 3 → 4</option>
+          <option value="CAP05">Guia: 4 → 5</option>
+          <option value="CAP06">Guia: 5 → 6</option>
+          <option value="CAP07">Guia: 6 → 7</option>
+          <option value="CAP08">Guia: 7 → 8</option>
+          <option value="PARKING">Guia: 8 → pàrquing</option>
+        </select>
+        <button onclick="debugProvaGuia(true)">▶ Simula aquest tram</button>
+        <button onclick="debugProvaGuia(false)">🥾 Fes-lo amb GPS</button>
       </div>
       <p id="gimcana-debug-info"></p>
     </details>

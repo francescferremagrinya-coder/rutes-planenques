@@ -1402,6 +1402,11 @@ async function carregarPerfil() {
     if (!snap.exists()) return;
     const dades = snap.data();
     renderPerfil(dades);
+    // Si té els 8 Capons però la medalla final no es va arribar a desar
+    // (p. ex. sense cobertura just a l'últim), la hi donem ara.
+    if (!properCapoDeLlista(dades.caponsTrobats) && !(dades.medalles || []).some(m => m.id === 'CAPO_EXPLORADOR')) {
+      atorgarMedallaFinalGimcana().catch(() => {});
+    }
   });
 }
 
@@ -1424,10 +1429,16 @@ function comptaMedallesReals(dades) {
   return (dades.medalles || []).filter(m => BALISES.some(b => b.id === m.id && !b.gimcana)).length;
 }
 
+// Balises que surten com a targeta. Una d'oculta (com Capó Explorador) no es
+// mostra bloquejada, per no desvelar la sorpresa, però sí quan ja s'ha guanyat.
+function balisesPerMostrar(medalles) {
+  return BALISES.filter(b => !b.gimcana && (!b.oculta || esAdmin || medalles.some(m => m.id === b.id)));
+}
+
 function renderPerfil(dades) {
   const medalles = dades.medalles || [];
   const punts = dades.punts || 0;
-  const balisesVisibles = BALISES.filter(b => !b.gimcana && (!b.oculta || esAdmin));
+  const balisesVisibles = balisesPerMostrar(medalles);
   const total = balisesVisibles.length;
   const obtingudes = medalles.filter(m => balisesVisibles.some(b => b.id === m.id)).length;
 
@@ -1670,8 +1681,8 @@ function escoltarRanking() {
 function obrirMedallesRanking(uid) {
   const u = rankingCache[uid];
   if (!u) return;
-  const balisesVisibles = BALISES.filter(b => !b.gimcana && (!b.oculta || esAdmin));
   const medalles = u.medalles || [];
+  const balisesVisibles = balisesPerMostrar(medalles);
   const nivell = nivellJugador(comptaMedallesReals(u));
 
   document.getElementById('ranking-medalles-foto').src = u.foto || '';
@@ -1972,7 +1983,12 @@ async function validarIAtorgarMedalla(balisa, verificarGPS, coordsPrecaptades) {
     properSeguent = properCapoDeLlista([...(dades.caponsTrobats || []), { id: balisa.id }]);
     if (!properSeguent) {
       trackEvent('gimcana_completada');
-      await atorgarMedallaFinalGimcana();
+      // Amb mala cobertura no fem esperar la celebració: si no es pot desar
+      // ara, carregarPerfil() la donarà la propera vegada.
+      await Promise.race([
+        atorgarMedallaFinalGimcana().catch(() => {}),
+        new Promise(ok => setTimeout(ok, 4000))
+      ]);
       gimcanaCompletadaAra = true;
       // Ja no hi ha cap Capó més a buscar: aturem el GPS de fons que havíem
       // deixat actiu en escanejar (si no, seguiria avisant de sortir del
@@ -2173,7 +2189,13 @@ window.addEventListener('online', processarCoaQRPendent);
 
 // Un cop trobats els 8 Capons, atorga la medalla real "Capó Explorador"
 // (aquesta sí que compta com a medalla i suma punts al rànquing)
-async function atorgarMedallaFinalGimcana() {
+let atorgantMedallaFinal = null; // evita donar-la dues vegades alhora
+function atorgarMedallaFinalGimcana() {
+  atorgantMedallaFinal ??= desaMedallaFinalGimcana().finally(() => { atorgantMedallaFinal = null; });
+  return atorgantMedallaFinal;
+}
+
+async function desaMedallaFinalGimcana() {
   const capoFinal = BALISES.find(b => b.id === 'CAPO_EXPLORADOR');
   if (!capoFinal || !usuariActual) return;
   const ref = doc(db, 'usuaris', usuariActual.uid);

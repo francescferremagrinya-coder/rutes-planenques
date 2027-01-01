@@ -2603,14 +2603,21 @@ function actualitzaPuntMapa(coords) {
 }
 
 // Càmera del mapa. Dues vistes:
-//  · "rellotge GPS" (per defecte): ampliació FIXA i tu sempre al centre. No
-//    canvia sola mentre camines; si l'objectiu queda fora de la vista, un
+//  · "rellotge GPS" (per defecte): tu sempre al centre. L'ampliació no canvia
+//    sola mentre camines (només amb els botons + i −); si l'objectiu queda fora de la vista, un
 //    indicador a la vora assenyala cap on és.
 //  · mapa sencer: tot el dibuix, dret, per situar-se. També és el que es veu
 //    mentre no hi ha GPS o si ets lluny del recorregut.
 // Els marcadors compensen l'ampliació i el gir (--inv i --gir), de manera que
 // a la pantalla sempre fan la mateixa mida i es llegeixen drets.
 const GIMCANA_ZOOM = 2.6;
+const GIMCANA_ZOOMS = [1.9, 2.6, 3.4, 4.4]; // nivells dels botons − i +
+let gimcanaNivellZoom = 2;
+function canviaZoomMapa(pas) {
+  gimcanaNivellZoom = Math.max(0, Math.min(GIMCANA_ZOOMS.length - 1, gimcanaNivellZoom + pas));
+  actualitzaCameraMapa();
+}
+window.canviaZoomMapa = canviaZoomMapa;
 let gimcanaMapaSencerVisible = false;
 let gimcanaForaDelMapa = false;
 function actualitzaCameraMapa() {
@@ -2620,7 +2627,9 @@ function actualitzaCameraMapa() {
   if (!zona || !contingut || !rotacio) return;
 
   const sencer = gimcanaMapaSencerVisible || !gimcanaPropiPct;
-  const zoom = sencer ? 1 : GIMCANA_ZOOM;
+  const nou = mapaNouActiu();
+  const zoom = sencer ? 1 : nou ? GIMCANA_ZOOMS[gimcanaNivellZoom] : GIMCANA_ZOOM;
+  giraMapaAmbTu(sencer);
   const centre = sencer ? { x: 50, y: 50 } : gimcanaPropiPct;
   const dret = Math.round(gimcanaMapaRotacio / 360) * 360; // 0° pel camí curt, encara que s'hagin fet voltes
   const gir = sencer ? dret : gimcanaMapaRotacio;
@@ -2633,7 +2642,12 @@ function actualitzaCameraMapa() {
   contingut.style.transform = `scale(${zoom}) translate(${(-centre.x).toFixed(3)}%, ${(-centre.y).toFixed(3)}%)`;
 
   document.getElementById('gimcana-mapa-sencer-btn').textContent = sencer ? '📍 Torna on sóc' : '🗺️ Mapa sencer';
-  document.getElementById('gimcana-mapa-nord-btn').style.display = !sencer && Math.abs(diferenciaAngular(gir, 0)) > 3 ? 'flex' : 'none';
+  const nord = document.getElementById('gimcana-mapa-nord-btn');
+  nord.style.display = !sencer && (nou || Math.abs(diferenciaAngular(gir, 0)) > 3) ? 'flex' : 'none';
+  nord.classList.toggle('actiu', nou && gimcanaMapaGira);
+  document.getElementById('gimcana-mapa-zoom').style.display = nou && !sencer ? 'flex' : 'none';
+  document.getElementById('gimcana-zoom-mes').disabled = gimcanaNivellZoom === GIMCANA_ZOOMS.length - 1;
+  document.getElementById('gimcana-zoom-menys').disabled = gimcanaNivellZoom === 0;
   const avis = document.getElementById('gimcana-mapa-avis');
   avis.textContent = gimcanaForaDelMapa ? '📍 Encara ets fora del mapa' : '📡 Buscant la teva posició…';
 
@@ -2652,9 +2666,13 @@ function actualitzaIndicadorVora(sencer, zoom, gir, zona) {
   const dx = dx0 * Math.cos(a) - dy0 * Math.sin(a);
   const dy = dx0 * Math.sin(a) + dy0 * Math.cos(a);
   // El pin creix cap amunt des del punt: a dalt cal més espai que a baix.
-  if (Math.abs(dx) < w / 2 - 20 && dy < h / 2 - 8 && dy > -h / 2 + 52) { el.style.display = 'none'; return; }
+  // A la dreta, els botons N, + i − ocupen una columna que no podem tapar.
+  const botons = mapaNouActiu() ? { x: w / 2 - 62, y: 204 - h / 2 } : null;
+  const sotaBotons = botons && dx > botons.x && dy < botons.y + 45;
+  if (!sotaBotons && Math.abs(dx) < w / 2 - 20 && dy < h / 2 - 8 && dy > -h / 2 + 52) { el.style.display = 'none'; return; }
   const maxX = w / 2 - 34, maxY = dy < 0 ? h / 2 - 82 : h / 2 - 34; // a dalt hi ha els metres i el botó
-  const t = Math.min(maxX / Math.max(1e-6, Math.abs(dx)), maxY / Math.max(1e-6, Math.abs(dy)));
+  let t = Math.min(maxX / Math.max(1e-6, Math.abs(dx)), maxY / Math.max(1e-6, Math.abs(dy)));
+  if (botons && dx * t > botons.x - 19 && dy * t < botons.y + 23) t = (botons.x - 19) / dx;
   el.style.display = 'flex';
   el.style.left = (w / 2 + dx * t).toFixed(1) + 'px';
   el.style.top = (h / 2 + dy * t).toFixed(1) + 'px';
@@ -2674,6 +2692,10 @@ function resetMapaSencer() {
   actualitzaCameraMapa();
 }
 function redrecaMapa() {
+  if (mapaNouActiu()) {
+    gimcanaMapaGira = !gimcanaMapaGira;
+    mostrarToast(gimcanaMapaGira ? '🧭 El mapa gira amb tu: el que tens al davant és a dalt.' : '🧭 El mapa es queda quiet, amb el nord a dalt.');
+  }
   gimcanaMapaRotacio = Math.round(gimcanaMapaRotacio / 360) * 360;
   actualitzaCameraMapa();
 }
@@ -2719,6 +2741,7 @@ function configuraGirMapa() {
     if (e.touches.length === 2) {
       if (zona.classList.contains('sencer')) return; // el mapa sencer sempre es veu dret
       gimcanaGirAngleAnterior = angleEntreDits(e.touches);
+      gimcanaMapaGira = false; // si el gires tu, no et portem la contrària (es torna a activar amb el botó)
       zona.classList.add('girant'); // seguiment directe del dit, sense retard
     }
   }, { passive: true });
@@ -2953,13 +2976,11 @@ async function iniciarGimcana() {
 }
 
 // Activa GPS — compartit entre la cerca de Capons i la tornada al pàrquing
-// un cop trobats tots. (Abans també activava la brúixola del mòbil per
-// moure una fletxa, però es va treure: depèn massa del sensor de cada
-// mòbil i es despenja en bloquejar la pantalla o canviar d'app. Ara la
-// guia és el mapa amb el senyal de l'objectiu, la distància en metres i
-// les indicacions de camí, totes basades només en GPS.)
+// un cop trobats tots. La brúixola només serveix per orientar el mapa i la
+// fletxa (vegeu direccioActual): si falla o es despenja, tot segueix amb GPS.
 function activarSeguimentGimcana() {
   activarWakeLock();
+  activaBruixola();
   if (gimcanaWatchId === null) {
     gimcanaWatchId = navigator.geolocation.watchPosition(
       pos => { gimcanaUltimesCoords = pos.coords; actualitzaRadarGimcana(pos.coords); },
@@ -3004,27 +3025,112 @@ function actualitzaRumb(coords) {
   if (calcularDistancia(gimcanaRumbRef.lat, gimcanaRumbRef.lng, pos.lat, pos.lng) < minim) return;
   gimcanaRumb = rumbEntre(gimcanaRumbRef, pos);
   gimcanaRumbRef = pos;
+  // Caminant sabem cap on vas de debò: si la brúixola diu una altra cosa dues
+  // vegades seguides (descalibrada, imant de la funda...), deixem de creure-la.
+  if (bruixolaViva()) {
+    const error = Math.abs(diferenciaAngular(bruixola.rumb, gimcanaRumb));
+    bruixola.errors = error > 75 ? bruixola.errors + 1 : error < 45 ? 0 : bruixola.errors;
+  }
 }
 function rumbEntre(a, b) {
   const est = (b.lng - a.lng) * Math.cos(a.lat * Math.PI / 180);
   return Math.atan2(est, b.lat - a.lat) * 180 / Math.PI;
 }
 
-// Feix blau que surt del teu punt cap on camines
-function actualitzaFeixMapa() {
-  const feix = document.getElementById('gimcana-mapa-feix');
+// ════════════════════════════════════════════════════════
+//  MAPA QUE GIRA AMB TU — el que tens al davant és sempre a dalt
+//
+//  Dues fonts per saber cap on mires: la brúixola del mòbil, que respon de
+//  seguida i també parat, i cap on camines segons el GPS, que no falla mai
+//  però necessita unes passes. Mana la brúixola només mentre va enviant
+//  lectures i no contradiu el GPS. Així, si el mòbil es bloqueja, no en té o
+//  no hi ha permís, el mapa continua orientat.
+//
+//  De moment en proves, com la guia.
+// ════════════════════════════════════════════════════════
+function mapaNouActiu() { return guiaActiva(); }
+let gimcanaMapaGira = true;
+const bruixola = { rumb: null, hora: 0, errors: 0, activa: false, permis: false, pintat: 0 };
+function bruixolaViva() { return bruixola.rumb !== null && Date.now() - bruixola.hora < 1500; }
+function direccioActual() { return bruixolaViva() && bruixola.errors < 2 ? bruixola.rumb : gimcanaRumb; }
+
+function llegeixBruixola(e) {
+  let rumb;
+  if (typeof e.webkitCompassHeading === 'number') { // iPhone
+    if (e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 50) return;
+    rumb = e.webkitCompassHeading;
+  } else { // Android: només si és respecte al nord de veritat
+    if (e.type !== 'deviceorientationabsolute' && !e.absolute) return;
+    if (e.alpha === null || e.beta === null) return;
+    // Cap on apunta la part de dalt del mòbil si és pla, o la seva esquena si
+    // es porta dret: sumant-les va bé en qualsevol inclinació entremig.
+    const g = Math.PI / 180, a = e.alpha * g, b = e.beta * g, c = (e.gamma || 0) * g;
+    const est = -Math.cos(b) * Math.sin(a) - (Math.cos(a) * Math.sin(c) + Math.cos(c) * Math.sin(a) * Math.sin(b));
+    const nord = Math.cos(a) * Math.cos(b) - (Math.sin(a) * Math.sin(c) - Math.cos(a) * Math.cos(c) * Math.sin(b));
+    rumb = Math.atan2(est, nord) / g;
+  }
+  rumb += screen.orientation?.angle || 0;
+  const ara = Date.now();
+  // Sense tremolors: cada lectura només hi acosta una mica la direcció
+  bruixola.rumb = bruixolaViva() ? bruixola.rumb + 0.15 * diferenciaAngular(rumb, bruixola.rumb) : rumb;
+  bruixola.hora = ara;
+  if (ara - bruixola.pintat > 150 && gimcanaPropiPct) { bruixola.pintat = ara; actualitzaCameraMapa(); }
+}
+async function activaBruixola() {
+  if (bruixola.activa || !mapaNouActiu() || !window.DeviceOrientationEvent) return;
+  // L'iPhone demana permís, i només just després de tocar un botó
+  if (typeof DeviceOrientationEvent.requestPermission === 'function' && !bruixola.permis) {
+    try { bruixola.permis = await DeviceOrientationEvent.requestPermission() === 'granted'; } catch { return; }
+    if (!bruixola.permis || gimcanaWatchId === null) return;
+  }
+  bruixola.activa = true;
+  window.addEventListener('deviceorientationabsolute', llegeixBruixola);
+  window.addEventListener('deviceorientation', llegeixBruixola);
+}
+function aturaBruixola() {
+  bruixola.activa = false;
+  window.removeEventListener('deviceorientationabsolute', llegeixBruixola);
+  window.removeEventListener('deviceorientation', llegeixBruixola);
+}
+
+// El paisatge de fora del dibuix (camins, boscos, vinyes i barraques reals de
+// l'ICGC, pintats amb el mateix estil i la mateixa projecció que el teu punt).
+// Només s'activa quan les dues imatges ja són al mòbil: amb poca cobertura es
+// continua veient el mapa amb el seu marc.
+let gimcanaVoltantsDemanats = false;
+function carregaVoltantsMapa() {
+  if (gimcanaVoltantsDemanats || !mapaNouActiu()) return;
+  gimcanaVoltantsDemanats = true;
+  const carrega = src => new Promise((ok, ko) => { const i = new Image(); i.onload = ok; i.onerror = ko; i.src = src; });
+  Promise.all(['rutes/mapa-capons-voltants.webp', 'rutes/mapa-capons-mascara.webp'].map(carrega)).then(() => {
+    const img = document.getElementById('gimcana-mapa-voltants');
+    img.src = 'rutes/mapa-capons-voltants.webp';
+    img.style.display = 'block';
+    document.querySelector('.gimcana-mapa-zona').classList.add('amb-voltants');
+  }).catch(() => { gimcanaVoltantsDemanats = false; });
+}
+
+// Converteix el teu punt en una fletxa cap on mires i, si toca, gira el mapa
+// perquè aquesta fletxa apunti amunt. Ho calcula sobre el dibuix (el mapa
+// il·lustrat no té el nord exactament a dalt a tot arreu).
+let gimcanaFletxaGir = 0;
+function giraMapaAmbTu(sencer) {
+  const zona = document.querySelector('.gimcana-mapa-zona');
+  const rumb = mapaNouActiu() ? direccioActual() : null;
   const pos = gimcanaPosSuau;
-  if (!feix) return;
-  if (gimcanaRumb === null || !gimcanaPropiPct || !guiaActiva()) { feix.style.display = 'none'; return; }
-  const a = gimcanaRumb * Math.PI / 180;
+  zona.classList.toggle('amb-direccio', rumb !== null && !!gimcanaPropiPct);
+  if (rumb === null || !gimcanaPropiPct) return;
+  const a = rumb * Math.PI / 180;
   const davant = llatlngAPercentMapaEnViu(
-    pos.lat + 10 * Math.cos(a) / 111320,
-    pos.lng + 10 * Math.sin(a) / (111320 * Math.cos(pos.lat * Math.PI / 180)));
-  const angle = Math.atan2((davant.y - gimcanaPropiPct.y) * 1420, (davant.x - gimcanaPropiPct.x) * 1108) * 180 / Math.PI;
-  feix.style.left = gimcanaPropiPct.x + '%';
-  feix.style.top = gimcanaPropiPct.y + '%';
-  feix.style.setProperty('--angle', angle.toFixed(1) + 'deg');
-  feix.style.display = 'block';
+    pos.lat + 15 * Math.cos(a) / 111320,
+    pos.lng + 15 * Math.sin(a) / (111320 * Math.cos(pos.lat * Math.PI / 180)));
+  const dx = (davant.x - gimcanaPropiPct.x) * 1108, dy = (davant.y - gimcanaPropiPct.y) * 1420;
+  const angle = Math.atan2(dx, -dy) * 180 / Math.PI; // 0° = amunt al dibuix
+  gimcanaFletxaGir += diferenciaAngular(angle, gimcanaFletxaGir); // sempre pel camí curt
+  zona.style.setProperty('--fletxa', gimcanaFletxaGir.toFixed(1) + 'deg');
+  if (gimcanaMapaGira && !sencer && gimcanaGirAngleAnterior === null) {
+    gimcanaMapaRotacio += diferenciaAngular(-angle, gimcanaMapaRotacio);
+  }
 }
 
 // On ets dins d'un tram: metres fets des de l'inici, separació del camí i
@@ -3216,6 +3322,7 @@ function mostraCercaCapo(proper, acabaDeTrobar) {
   document.getElementById('btn-tornada-seguretat').style.display = 'block';
   gimcanaPistaMostrada = false;
   gimcanaDarrerAvisFora = 0;
+  carregaVoltantsMapa();
   resetMapaSencer();
   // Torna a dalt de tot en començar a buscar un nou Capó: si abans s'havia
   // baixat fins a la pista o el botó d'escanejar, el missatge "Estàs buscant
@@ -3284,7 +3391,6 @@ window.iniciaTornadaParking = iniciaTornadaParking;
 function actualitzaRadarGimcana(coords) {
   actualitzaRumb(coords);
   actualitzaPuntMapa(coords);
-  actualitzaFeixMapa();
 
   // El mòbil ja sap si la seva pròpia lectura de GPS és imprecisa (coords.accuracy,
   // en metres). Sense aquest avís, l'usuari no té cap manera de saber que el GPS
@@ -3351,6 +3457,7 @@ function actualitzaRadarGimcana(coords) {
 }
 
 function aturaSeguimentGimcanaGPS() {
+  aturaBruixola();
   if (gimcanaWatchId !== null) {
     navigator.geolocation.clearWatch(gimcanaWatchId);
     gimcanaWatchId = null;
@@ -5225,6 +5332,7 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
 .gimcana-btn-seguretat:hover { background: rgba(192,82,74,0.22); }
 .gimcana-mapa-zona {
   position: relative; width: 100%; aspect-ratio: 1108 / 1420;
+  background: #f8ae4d; /* color del pergamí, per si mai s'arriba més enllà del seu marge */
   border-radius: 14px; overflow: hidden;
   margin-bottom: 1rem; border: 1px solid rgba(212,168,67,0.3);
   touch-action: none; /* el gest de dos dits gira el mapa, no fa zoom de la pàgina */
@@ -5279,6 +5387,7 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
   align-items: center; justify-content: center; cursor: pointer;
   transform: rotate(var(--gir, 0deg));
 }
+#gimcana-mapa-nord-btn.actiu { background: var(--or); color: var(--fons); }
 #gimcana-mapa-nord-btn::before {
   content: ''; position: absolute; top: -7px; left: 50%; margin-left: -5px;
   border: 5px solid transparent; border-top: 0; border-bottom: 7px solid #E4573D;
@@ -5300,6 +5409,35 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
   transition: left 0.6s ease-out, top 0.6s ease-out, transform 0.6s ease-out;
   z-index: 3;
 }
+/* Quan sabem cap on mires, el punt es torna una fletxa que ho assenyala. */
+.gimcana-mapa-zona.amb-direccio #gimcana-mapa-punt {
+  width: 50px; height: 50px; margin: -25px 0 0 -25px; border: 0; border-radius: 0; box-shadow: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cpath d='M25 4 43 43 25 34 7 43Z' fill='%231E7BFF' stroke='%23fff' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6));
+  transform: rotate(var(--fletxa, 0deg)) scale(var(--inv, 1));
+  transition: left 0.6s ease-out, top 0.6s ease-out, transform 0.3s ease-out;
+}
+.gimcana-mapa-zona.sencer.amb-direccio #gimcana-mapa-punt { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
+/* Amb els voltants dibuixats, a la vista ampliada el mapa perd el marc i el
+   títol i el paisatge continua. El mapa sencer es queda com sempre. */
+.gimcana-mapa-zona.amb-voltants:not(.sencer) #gimcana-mapa-dibuix {
+  -webkit-mask: url(rutes/mapa-capons-mascara.webp) 0 0 / 100% 100% no-repeat;
+  mask: url(rutes/mapa-capons-mascara.webp) 0 0 / 100% 100% no-repeat;
+}
+#gimcana-mapa-credit {
+  display: none; position: absolute; right: 8px; bottom: 5px; z-index: 3; pointer-events: none;
+  font-size: 9px; color: #4a2c12; text-shadow: 0 0 3px #fff3d0, 0 0 3px #fff3d0;
+}
+.gimcana-mapa-zona.amb-voltants:not(.sencer) #gimcana-mapa-credit { display: block; }
+#gimcana-mapa-zoom {
+  position: absolute; top: 108px; right: 10px; z-index: 4; flex-direction: column; gap: 8px;
+}
+#gimcana-mapa-zoom button {
+  width: 44px; height: 44px; border-radius: 50%; padding: 0; cursor: pointer;
+  background: rgba(26,46,29,0.9); border: 2px solid var(--or); color: var(--crema);
+  font-size: 1.6rem; font-weight: 700; line-height: 1;
+}
+#gimcana-mapa-zoom button:disabled { opacity: 0.4; }
 #gimcana-mapa-precisio {
   position: absolute; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
   background: rgba(30,123,255,0.16); box-shadow: inset 0 0 0 0.5px rgba(30,123,255,0.55);
@@ -5363,17 +5501,7 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
   content: '👀'; position: absolute; left: 0; top: -74px;
   transform: translateX(-50%); font-size: 15px; line-height: 1;
 }
-/* Guia dels Capons: feix cap on camines, targeta amb el pas i personatge */
-#gimcana-mapa-feix {
-  position: absolute; width: 0; height: 0; z-index: 2; pointer-events: none;
-  transform: rotate(var(--angle, 0deg)) scale(var(--inv, 1));
-  transition: left 0.6s ease-out, top 0.6s ease-out;
-}
-#gimcana-mapa-feix::before {
-  content: ''; position: absolute; left: 0; top: -36px; width: 66px; height: 72px;
-  background: radial-gradient(circle at 0 50%, rgba(30,123,255,0.8), rgba(30,123,255,0) 72%);
-  clip-path: polygon(0 50%, 100% 0, 100% 100%);
-}
+/* Guia dels Capons: targeta amb el pas i personatge */
 #gimcana-pas {
   align-items: center; gap: 0.9rem; text-align: left; margin-bottom: 0.8rem;
   background: var(--crema); color: var(--fons); border-radius: 16px; padding: 0.7rem 0.9rem;
@@ -5925,18 +6053,23 @@ body.a-gimcana #toast.visible { transform: translateX(-50%) translateY(0); }
       <div id="gimcana-mapa-rotacio">
         <div id="gimcana-mapa-contingut">
           <img class="gimcana-mapa-fons" src="rutes/mapa-capons-fons.jpg" alt="">
-          <img src="rutes/mapa-capons.jpg" alt="Mapa del recorregut">
+          <img id="gimcana-mapa-voltants" class="gimcana-mapa-fons" alt="" style="display:none">
+          <img id="gimcana-mapa-dibuix" src="rutes/mapa-capons.jpg" alt="Mapa del recorregut">
           <div id="gimcana-mapa-trobats"></div>
           <div id="gimcana-mapa-precisio"></div>
           <div id="gimcana-mapa-objectiu" style="display:none" onclick="obreBinoclesObjectiu()"><div class="gimcana-pin"><span id="gimcana-mapa-objectiu-icona"></span></div></div>
-          <div id="gimcana-mapa-feix" style="display:none"></div>
           <div id="gimcana-mapa-punt"></div>
         </div>
       </div>
       <div id="gimcana-mapa-vora" style="display:none"><i></i><span>?</span></div>
       <p class="gimcana-mapa-metres"><span id="gimcana-radar-dist">—</span> m</p>
       <button id="gimcana-mapa-sencer-btn" class="gimcana-mapa-sencer-btn" onclick="toggleMapaSencer()">🗺️ Mapa sencer</button>
-      <button id="gimcana-mapa-nord-btn" onclick="redrecaMapa()" aria-label="Posar el mapa dret" style="display:none">N</button>
+      <button id="gimcana-mapa-nord-btn" onclick="redrecaMapa()" aria-label="Orientació del mapa" style="display:none">N</button>
+      <span id="gimcana-mapa-credit">Voltants: dades ICGC, CC BY 4.0</span>
+      <div id="gimcana-mapa-zoom" style="display:none">
+        <button id="gimcana-zoom-mes" onclick="canviaZoomMapa(1)" aria-label="Ampliar el mapa">+</button>
+        <button id="gimcana-zoom-menys" onclick="canviaZoomMapa(-1)" aria-label="Allunyar el mapa">−</button>
+      </div>
       <p id="gimcana-mapa-avis"></p>
     </div>
     <div id="gimcana-pista-card" style="display:none">

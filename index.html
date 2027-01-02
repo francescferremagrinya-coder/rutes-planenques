@@ -2419,19 +2419,71 @@ document.addEventListener('visibilitychange', () => {
 //  SONS DE LA GIMCANA — generats amb Web Audio API, sense fitxers d'àudio
 // ════════════════════════════════════════════════════════
 
-// Un sol AudioContext reutilitzat per a tots els sons: crear-ne un de nou a
-// cada avís (per exemple, el de sortir del track, disparat des del GPS i no
-// d'un tap directe) sovint queda "suspended" als mòbils i no sona mai. Un
-// context compartit, represo en cada ús, es manté actiu un cop desbloquejat
-// pel primer tap real de la sessió.
+// Un sol AudioContext per a tots els sons. En bloquejar el mòbil o canviar
+// d'app, el sistema l'atura ("suspended"; a l'iPhone, "interrupted") i de
+// vegades torna dient que funciona però congelat. Per això en tornar el
+// reprenem, i si el navegador no ho deixa fer sense tocar la pantalla, ho fem
+// al primer toc. L'avís que havia de sonar mentrestant no es perd.
 let audioCtxGimcana = null;
-function obtenirAudioCtxGimcana() {
-  if (!audioCtxGimcana) {
-    audioCtxGimcana = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  if (audioCtxGimcana.state === 'suspended') audioCtxGimcana.resume();
+let soPendent = null;          // { toca, hora } de l'últim avís que no ha pogut sonar
+let soPerComprovar = false;    // acabem de tornar: cal mirar si està congelat
+let soReprenent = false;
+const SO_PENDENT_MAX_MS = 20000;
+const esperaMs = ms => new Promise(ok => setTimeout(ok, ms));
+function creaAudioCtxGimcana() {
+  audioCtxGimcana = new (window.AudioContext || window.webkitAudioContext)();
   return audioCtxGimcana;
 }
+async function soViu() {
+  if (audioCtxGimcana?.state !== 'running') return false;
+  const abans = audioCtxGimcana.currentTime;
+  await esperaMs(200);
+  return audioCtxGimcana.state === 'running' && audioCtxGimcana.currentTime > abans;
+}
+// Torna true si el so funciona. ambToc: ve d'un toc a la pantalla, l'únic
+// moment en què el navegador deixa crear-ne un de nou que soni.
+async function reprenSo(ambToc = false) {
+  if (soReprenent) { if (ambToc) audioCtxGimcana?.resume().catch(() => {}); return false; }
+  soReprenent = true;
+  try {
+    const ctx = audioCtxGimcana && audioCtxGimcana.state !== 'closed' ? audioCtxGimcana : creaAudioCtxGimcana();
+    if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), esperaMs(400)]);
+    let viu = await soViu();
+    if (!viu && ambToc) {
+      ctx.close().catch(() => {});
+      const nou = creaAudioCtxGimcana();
+      await Promise.race([nou.resume().catch(() => {}), esperaMs(400)]);
+      viu = await soViu();
+    }
+    if (viu) {
+      soPerComprovar = false;
+      const p = soPendent;
+      soPendent = null;
+      if (p && Date.now() - p.hora < SO_PENDENT_MAX_MS) p.toca(audioCtxGimcana, audioCtxGimcana.currentTime);
+    }
+    return viu;
+  } catch { return false; } finally { soReprenent = false; }
+}
+function ambSo(toca) {
+  try {
+    if (audioCtxGimcana?.state === 'running' && !soPerComprovar) { toca(audioCtxGimcana, audioCtxGimcana.currentTime); return; }
+    soPendent = { toca, hora: Date.now() };
+    reprenSo();
+  } catch {}
+}
+['touchend', 'click'].forEach(tipus => document.addEventListener(tipus, () => {
+  if (gimcanaWatchId === null && !audioCtxGimcana) return; // encara no s'ha jugat
+  if (audioCtxGimcana?.state !== 'running' || soPerComprovar) reprenSo(true);
+}, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', async () => {
+  if (!audioCtxGimcana) return;
+  soPerComprovar = true;
+  if (document.visibilityState !== 'visible') return;
+  const viu = await reprenSo();
+  if (!viu && soPerComprovar && gimcanaWatchId !== null && document.visibilityState === 'visible') {
+    mostrarToast('🔊 Toca la pantalla per tornar a sentir els avisos.');
+  }
+});
 
 // Una nota amb timbre de campaneta (fonamental + harmònics suaus)
 function tocarNotaCampana(ctx, ara, freq, inici, durada, volum) {
@@ -2471,41 +2523,35 @@ function tocarEspurneig(ctx, ara, inici, durada, volum) {
 
 // So de "revelació" (arpegi ascendent amb espurneig) quan apareix una pista
 function tocarSoPista() {
-  try {
-    const ctx = obtenirAudioCtxGimcana();
-    const ara = ctx.currentTime;
+  ambSo((ctx, ara) => {
     const notes = [523.25, 659.25, 783.99, 1046.50];
     const inicis = [0, 0.11, 0.22, 0.35];
     notes.forEach((freq, i) => tocarNotaCampana(ctx, ara, freq, inicis[i], 0.9, 0.22));
     tocarEspurneig(ctx, ara, 0.35, 0.5, 0.12);
-  } catch {}
+  });
 }
 
 // So de celebració (escala ascendent + acord sostingut + espurneig) en obrir una medalla
 function tocarSoCelebracio() {
-  try {
-    const ctx = obtenirAudioCtxGimcana();
-    const ara = ctx.currentTime;
+  ambSo((ctx, ara) => {
     const escala = [523.25, 587.33, 659.25, 698.46, 783.99, 1046.50, 1318.51];
     const inicis = [0, 0.09, 0.18, 0.27, 0.36, 0.46, 0.56];
     escala.forEach((freq, i) => tocarNotaCampana(ctx, ara, freq, inicis[i], 0.7, 0.20));
     const acord = [523.25, 659.25, 783.99, 1046.50];
     acord.forEach(freq => tocarNotaCampana(ctx, ara, freq, 0.70, 1.6, 0.22));
     tocarEspurneig(ctx, ara, 0.70, 1.0, 0.14);
-  } catch {}
+  });
 }
 
 // So de "tornes al camí" (tres notes + acord curt + espurneig), després d'haver-se'n sortit
 function tocarSoTornadaCami() {
-  try {
-    const ctx = obtenirAudioCtxGimcana();
-    const ara = ctx.currentTime;
+  ambSo((ctx, ara) => {
     const notes = [392.00, 493.88, 587.33];
     const inicis = [0, 0.1, 0.2];
     notes.forEach((freq, i) => tocarNotaCampana(ctx, ara, freq, inicis[i], 0.5, 0.22));
     [392.00, 493.88, 587.33, 783.99].forEach(freq => tocarNotaCampana(ctx, ara, freq, 0.32, 0.7, 0.18));
     tocarEspurneig(ctx, ara, 0.32, 0.5, 0.1);
-  } catch {}
+  });
 }
 
 function gimcanaCapons() {
@@ -2891,9 +2937,7 @@ window.tancarBinocles = tancarBinocles;
 // del recorregut, amb ona triangular perquè es distingeixi clarament dels
 // sons de bona notícia però sense cansar si es repeteix sovint.
 function tocarSoForaCami() {
-  try {
-    const ctx = obtenirAudioCtxGimcana();
-    const ara = ctx.currentTime;
+  ambSo((ctx, ara) => {
     [[587.33, 0, 0.22, 0.28], [415.30, 0.20, 0.28, 0.30]].forEach(([freq, inici, durada, volum]) => {
       const osc = ctx.createOscillator();
       const guany = ctx.createGain();
@@ -2905,7 +2949,7 @@ function tocarSoForaCami() {
       osc.start(ara + inici);
       osc.stop(ara + inici + durada + 0.05);
     });
-  } catch {}
+  });
 }
 
 // Força la descàrrega d'una imatge per avançat (el navegador la deixa a la
@@ -2997,7 +3041,8 @@ function activarSeguimentGimcana() {
 //  brúixola: no demana permís, no s'ha de calibrar i, si el mòbil es bloqueja,
 //  es recupera sol al cap de quatre passes. Parat no es pot saber cap on mires.
 //
-//  De moment en proves: només la veuen l'admin i els testers.
+//  Oberta a tothom des del 2/1/2027. Amb GUIA_OBERTA = false torna a ser
+//  només per a l'admin i els testers (guia i mapa que gira).
 // ════════════════════════════════════════════════════════
 const GUIA_ICONES = {
   recte: '<path d="M20 35V7M9 17 20 6l11 11"/>',
@@ -3006,8 +3051,9 @@ const GUIA_ICONES = {
   ull: '<path d="M4 20s6-10 16-10 16 10 16 10-6 10-16 10S4 20 4 20Z"/><circle cx="20" cy="20" r="3.5"/>',
   torna: '<path d="M30 35V16a9 9 0 0 0-18 0v13M5 22l7 8 7-8"/>'
 };
+const GUIA_OBERTA = true;
 function guiaActiva() {
-  return esAdmin || TESTERS_CAPONA.includes(usuariActual?.email);
+  return GUIA_OBERTA || esAdmin || TESTERS_CAPONA.includes(usuariActual?.email);
 }
 
 let gimcanaRumb = null;    // graus respecte al nord, o null si encara no se sap
@@ -3046,7 +3092,7 @@ function rumbEntre(a, b) {
 //  lectures i no contradiu el GPS. Així, si el mòbil es bloqueja, no en té o
 //  no hi ha permís, el mapa continua orientat.
 //
-//  De moment en proves, com la guia.
+//  S'activa junt amb la guia (GUIA_OBERTA).
 // ════════════════════════════════════════════════════════
 function mapaNouActiu() { return guiaActiva(); }
 let gimcanaMapaGira = true;
@@ -3242,11 +3288,10 @@ function actualitzaGuia(coords, distCapo) {
 
 function avisaPasNou() {
   if (navigator.vibrate) navigator.vibrate(180);
-  try {
-    const ctx = obtenirAudioCtxGimcana();
-    tocarNotaCampana(ctx, ctx.currentTime, 659, 0, 0.5, 0.25);
-    tocarNotaCampana(ctx, ctx.currentTime, 880, 0.16, 0.7, 0.25);
-  } catch {}
+  ambSo((ctx, ara) => {
+    tocarNotaCampana(ctx, ara, 659, 0, 0.5, 0.25);
+    tocarNotaCampana(ctx, ara, 880, 0.16, 0.7, 0.25);
+  });
 }
 
 function obreSalutacioGuia(capo) {
@@ -3294,6 +3339,7 @@ window.debugProvaGuia = (simula, id = document.getElementById('debug-guia-tram')
 const GIMCANA_ORDINALS = ['primer', 'segon', 'tercer', 'quart', 'cinquè', 'sisè', 'setè', 'vuitè'];
 
 async function comencaRadarGimcana(acabaDeTrobar = false) {
+  reprenSo(true); // venim d'un toc: el navegador ja deixa sonar
   aturaSimulacioGuia();
   activarSeguimentGimcana();
 
